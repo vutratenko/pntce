@@ -1,0 +1,534 @@
+/* Public reference requirements: installer workbook 2.14.1 and official documentation. No customer data. */
+(function(root){
+const catalog={
+  "sourceVersion": "2.14.1",
+  "docs": "https://docs.shturval.tech/ru2/",
+  "providers": [
+    [
+      "ssh",
+      "Shturval v2 — готовые узлы",
+      "ssh",
+      [
+        "open",
+        "closed"
+      ],
+      true
+    ],
+    [
+      "vsphere",
+      "VMware vSphere",
+      "vsphere",
+      [
+        "open",
+        "closed"
+      ],
+      true
+    ],
+    [
+      "ovirt",
+      "oVirt",
+      "ovirt",
+      [
+        "open",
+        "closed"
+      ],
+      true
+    ],
+    [
+      "zvirt",
+      "zVirt",
+      "ovirt",
+      [
+        "open",
+        "closed"
+      ],
+      true
+    ],
+    [
+      "hostvm",
+      "HostVM",
+      "ovirt",
+      [
+        "open",
+        "closed"
+      ],
+      true
+    ],
+    [
+      "red",
+      "РЕД Виртуализация",
+      "ovirt",
+      [
+        "open",
+        "closed"
+      ],
+      true
+    ],
+    [
+      "rosa",
+      "ROSA Virtualization",
+      "ovirt",
+      [
+        "open",
+        "closed"
+      ],
+      true
+    ],
+    [
+      "openstack",
+      "OpenStack",
+      "openstack",
+      [
+        "open"
+      ],
+      false
+    ],
+    [
+      "vk",
+      "VK Cloud",
+      "openstack",
+      [
+        "open"
+      ],
+      false
+    ],
+    [
+      "selectel",
+      "Selectel",
+      "openstack",
+      [
+        "open"
+      ],
+      false
+    ],
+    [
+      "basis",
+      "Basis Dynamix",
+      "basis",
+      [],
+      false
+    ],
+    [
+      "vcd",
+      "VMware vCloud Director",
+      "vcd",
+      [],
+      false
+    ],
+    [
+      "yc",
+      "Yandex Cloud",
+      "yc",
+      [],
+      false
+    ]
+  ],
+  "goals": [
+    [
+      "intro",
+      "Знакомство с платформой"
+    ],
+    [
+      "functional",
+      "Функциональный пилот"
+    ],
+    [
+      "production",
+      "Проверка промышленной архитектуры"
+    ]
+  ],
+  "editions": [
+    [
+      "unknown",
+      "Уточнить с инженером"
+    ],
+    [
+      "ce",
+      "Community"
+    ],
+    [
+      "ee",
+      "Enterprise"
+    ],
+    [
+      "fstec",
+      "Сертифицированная редакция"
+    ],
+    [
+      "ml",
+      "ML Edition"
+    ]
+  ],
+  "integrations": [
+    [
+      "ldap",
+      "LDAP / AD"
+    ],
+    [
+      "csi",
+      "CSI / хранилища"
+    ],
+    [
+      "s3",
+      "Резервное копирование"
+    ],
+    [
+      "lb",
+      "Внешний балансировщик"
+    ],
+    [
+      "gitops",
+      "GitOps"
+    ],
+    [
+      "gpu",
+      "GPU / ML"
+    ]
+  ],
+  "common": [
+    [
+      "scope",
+      "Согласовать версию, редакцию, лицензию, профиль пилота и требования выбранной версии",
+      "Координатор",
+      "installation/",
+      ""
+    ],
+    [
+      "sizing",
+      "Согласовать сайзинг КУ и резерв ресурсов с инженером",
+      "Инфраструктура",
+      "installation/",
+      ""
+    ],
+    [
+      "installer",
+      "Подготовить машину запуска shtil: поддерживаемая ОС, необходимые утилиты и доступы",
+      "Linux",
+      "installation/",
+      ""
+    ],
+    [
+      "os",
+      "Сверить поддерживаемые версии ОС и ядра для узлов",
+      "Linux",
+      "installation/",
+      ""
+    ],
+    [
+      "dns",
+      "Согласовать FQDN KubeAPI, Ingress и необходимые DNS/wildcard-записи; проверить разрешение имён",
+      "Сеть / DNS",
+      "installation/",
+      ""
+    ],
+    [
+      "routing",
+      "Согласовать маршрутизацию, матрицу портов и сетевую доступность с машины shtil и узлов",
+      "Сеть / ИБ",
+      "installation/",
+      ""
+    ],
+    [
+      "cidr",
+      "Согласовать Pod CIDR и Service CIDR, проверить пересечения с действующими сетями",
+      "Сеть",
+      "installation/",
+      ""
+    ],
+    [
+      "ntp",
+      "Проверить синхронизацию времени и доступность NTP",
+      "Linux / сеть",
+      "installation/",
+      ""
+    ],
+    [
+      "tls",
+      "Согласовать сертификаты, цепочки доверия и требования TLS",
+      "ИБ",
+      "installation/",
+      ""
+    ],
+    [
+      "endpoint",
+      "Согласовать схему балансировки и адреса точек входа KubeAPI и Ingress",
+      "Сеть",
+      "installation/",
+      ""
+    ],
+    [
+      "security",
+      "Согласовать ограничения ИБ, системные настройки и минимальные полномочия",
+      "ИБ",
+      "installation/",
+      ""
+    ]
+  ],
+  "circuit": {
+    "open": [
+      [
+        "registry",
+        "Проверить доступ к r.shturval.tech и необходимым репозиториям с установщика и узлов",
+        "Сеть / Linux",
+        "installation/open-circuit/requirements/",
+        ""
+      ]
+    ],
+    "closed": [
+      [
+        "mirror",
+        "Подготовить хост зеркала и согласовать его ресурсы",
+        "Linux",
+        "installation/closed-circuit/requirements/",
+        ""
+      ],
+      [
+        "bundle",
+        "Получить бандл соответствующей версии, подготовить зеркало штатным способом",
+        "Linux",
+        "installation/closed-circuit/preparation/",
+        ""
+      ],
+      [
+        "mirror-access",
+        "Проверить DNS, HTTPS и доверие к зеркалу с машины shtil и узлов",
+        "Сеть / ИБ",
+        "installation/closed-circuit/preparation/",
+        ""
+      ]
+    ]
+  },
+  "families": {
+    "ssh": {
+      "path": "providers/shturval-v2/",
+      "rows": [
+        [
+          "hosts",
+          "Подготовить физические или виртуальные хосты согласно сайзингу",
+          "Инфраструктура"
+        ],
+        [
+          "host-os",
+          "Установить поддерживаемую ОС, согласовать hostname и адреса узлов",
+          "Linux"
+        ],
+        [
+          "ssh",
+          "Проверить SSH, необходимые ключи и полномочия sudo по документации",
+          "Linux / ИБ"
+        ],
+        [
+          "host-network",
+          "Проверить доступность подготовленных узлов и необходимые репозитории",
+          "Сеть / Linux"
+        ]
+      ]
+    },
+    "vsphere": {
+      "path": "providers/vsphere/",
+      "rows": [
+        [
+          "context",
+          "Согласовать vCenter, Datacenter, Cluster, Resource Pool и Folder",
+          "Виртуализация"
+        ],
+        [
+          "storage",
+          "Выбрать Datastore, Storage Policy и режим клонирования",
+          "Виртуализация"
+        ],
+        [
+          "network",
+          "Согласовать сеть / Port Group, сетевой интерфейс шаблона и DHCP",
+          "Виртуализация / сеть"
+        ],
+        [
+          "roles",
+          "Согласовать сервисную роль на нужных объектах, отдельно права CSI при его использовании",
+          "Виртуализация / ИБ"
+        ]
+      ]
+    },
+    "ovirt": {
+      "path": "providers/ovirt/",
+      "rows": [
+        [
+          "context",
+          "Согласовать Engine API, Datacenter и Cluster",
+          "Виртуализация"
+        ],
+        [
+          "storage",
+          "Выбрать Storage Domain и режим клонирования дисков; отдельно CSI при необходимости",
+          "Виртуализация"
+        ],
+        [
+          "network",
+          "Согласовать VNIC Profile, сетевой интерфейс шаблона и DHCP",
+          "Виртуализация / сеть"
+        ],
+        [
+          "roles",
+          "Согласовать сервисную роль и области её назначения по документации конкретного продукта",
+          "Виртуализация / ИБ"
+        ]
+      ]
+    },
+    "openstack": {
+      "path": "providers/openstack/",
+      "rows": [
+        [
+          "project",
+          "Согласовать endpoint API, проект, регион и доступные зоны",
+          "Облако"
+        ],
+        [
+          "quota",
+          "Проверить квоты на ВМ, CPU, RAM, диски и адреса",
+          "Облако"
+        ],
+        [
+          "compute",
+          "Выбрать flavor, образ и тип томов",
+          "Облако"
+        ],
+        [
+          "network",
+          "Согласовать сети, подсети, security groups, маршруты и балансировку; внешние IP при необходимости",
+          "Облако / сеть"
+        ]
+      ]
+    },
+    "basis": {
+      "path": "providers/basis-dynamix/",
+      "rows": [
+        [
+          "context",
+          "Согласовать Resource Group и полномочия на Network / Resource Group",
+          "Виртуализация / ИБ"
+        ],
+        [
+          "compute",
+          "Проверить ресурсы, образ и параметры ВМ",
+          "Виртуализация"
+        ],
+        [
+          "network",
+          "Согласовать VINS или ExtNet, адресацию и связность",
+          "Сеть"
+        ]
+      ]
+    },
+    "vcd": {
+      "path": "providers/vcloud-director/",
+      "rows": [
+        [
+          "context",
+          "Согласовать организацию, vDC и сервисную роль",
+          "Облако / ИБ"
+        ],
+        [
+          "quota",
+          "Проверить квоты, профили хранения, каталог шаблонов",
+          "Облако"
+        ],
+        [
+          "network",
+          "Согласовать сети, DHCP, маршрутизацию и балансировку через Edge при необходимости",
+          "Облако / сеть"
+        ]
+      ]
+    },
+    "yc": {
+      "path": "providers/yandex-cloud/",
+      "rows": [
+        [
+          "context",
+          "Согласовать каталог, сервисную учётную запись и полномочия",
+          "Облако / ИБ"
+        ],
+        [
+          "quota",
+          "Проверить квоты, зоны доступности, ресурсы и образ ВМ",
+          "Облако"
+        ],
+        [
+          "network",
+          "Согласовать VPC, подсети, адресацию и схему балансировки",
+          "Облако / сеть"
+        ]
+      ]
+    }
+  },
+  "integrationRows": {
+    "ldap": [
+      [
+        "directory",
+        "Согласовать LDAP endpoint, сервисную учётную запись, Base DN, атрибуты, TLS и доверие к CA",
+        "Служба каталогов / ИБ"
+      ],
+      [
+        "mapping",
+        "Проверить сопоставление пользователей и групп с ролями платформы",
+        "Служба каталогов / ИБ"
+      ]
+    ],
+    "csi": [
+      [
+        "storage",
+        "Согласовать драйвер CSI, совместимость, хранилище, класс хранения и необходимые права",
+        "Хранилища / ИБ"
+      ]
+    ],
+    "s3": [
+      [
+        "backup",
+        "Согласовать S3 endpoint, bucket, полномочия, TLS и доступность из нужных кластеров",
+        "Хранилища / ИБ"
+      ]
+    ],
+    "lb": [
+      [
+        "external",
+        "Согласовать внешние балансировщики, адреса, backend, health checks и правила сети",
+        "Сеть"
+      ]
+    ],
+    "gitops": [
+      [
+        "repo",
+        "Подготовить тестовый Git-репозиторий, доступы и приложение",
+        "DevOps"
+      ]
+    ],
+    "gpu": [
+      [
+        "gpu",
+        "Проверить наличие GPU, совместимость драйверов и редакции, способ предоставления GPU",
+        "ML / инфраструктура"
+      ]
+    ]
+  }
+};
+const makeRules=function makeRules(C){
+ const provider=id=>C.providers.find(p=>p[0]===id);
+ const defaultProfile=()=>({goal:"functional",edition:"unknown",version:"",circuit:"",management:"",clients:[],hybrid:[],integrations:[]});
+ const uniq=(a,allowed)=>Array.isArray(a)?[...new Set(a.filter(x=>allowed.includes(x)))]:[];
+ function normalize(raw={}){if(!raw||typeof raw!=="object")raw={};const p=defaultProfile();for(const [k,allowed] of [["goal",C.goals.map(x=>x[0])],["edition",C.editions.map(x=>x[0])],["circuit",["open","closed"]]])if(allowed.includes(raw[k]))p[k]=raw[k];p.version=typeof raw.version==="string"?raw.version.trim().slice(0,40):"";p.management=provider(raw.management)?raw.management:"";p.clients=uniq(raw.clients,C.providers.map(x=>x[0]));p.hybrid=uniq(raw.hybrid,p.clients.filter(x=>x!=="ssh"));p.integrations=uniq(raw.integrations,C.integrations.map(x=>x[0]));return p}
+ function warnings(p){const a=[];if(!p.version)a.push("Уточните версию поставки.");else if(p.version!==C.sourceVersion)a.push("Требования основаны на документации поколения 2.14.1. Для выбранной версии подтвердите совместимость с инженером.");if(p.edition==="unknown")a.push("Уточните редакцию и лицензию.");if(!p.circuit)a.push("Выберите контур установки.");if(!p.management)a.push("Выберите провайдер кластера управления.");else if(p.circuit&&!provider(p.management)[3].includes(p.circuit))a.push("Выбранный способ установки КУ не описан для данного контура. Измените конфигурацию или согласуйте её с инженером.");if(p.edition==="ce"&&p.circuit==="closed")a.push("Закрытая установка описана для Enterprise. Согласуйте редакцию.");if(!p.clients.length)a.push("Выберите хотя бы один провайдер клиентских кластеров.");if(p.circuit==="closed"&&p.clients.some(x=>["vk","selectel","yc","openstack","vcd"].includes(x)))a.push("Клиентская инфраструктура в облаке при закрытом КУ: отдельно подтвердите сетевую связность, доступ к зеркалу и допустимость архитектуры.");return a}
+ function requirements(p){const rows=[];const add=(gate,group,prefix,arr,doc,optional=false)=>arr.forEach(([id,title,owner,path,flag])=>rows.push({id:prefix+"."+id,gate,group,title,owner,doc:C.docs+"platform-admin/"+(path||doc||"providers/"),optional:optional||flag==="optional"}));const manage="Кластер управления";add("management",manage+" · общие требования","m.common",C.common);
+ if(p.goal==="production")add("management",manage+" · промышленная архитектура","m.prod",[["ha","Согласовать отказоустойчивую топологию, проверку обновлений и резерв ресурсов","Архитектор"],["load","Согласовать репрезентативную нагрузку, мониторинг и критерии испытаний","Архитектор"]],"installation/");
+ if(p.circuit)add("management",manage+" · "+(p.circuit==="closed"?"закрытый контур":"открытый контур"),"m."+p.circuit,C.circuit[p.circuit]);
+ function infra(gate,role,id){const pr=provider(id);if(!pr)return;const [,name,family,,pool]=pr,f=C.families[family],key=(gate==="management"?"m":"c")+"."+id,group=role+" · "+name;add(gate,group,key,f.rows,f.path);if(family!=="ssh")add(gate,group,key,[["api","Проверить сетевой доступ к API и доверие TLS; согласовать сервисную учётную запись и минимальные права","Инфраструктура / ИБ",f.path],["template","Подготовить совместимый образ / шаблон ВМ через stc, проверить DHCP и требования cloud-init","Инфраструктура / Linux","providers/template/"],["capacity","Проверить ресурсный резерв для создания и масштабирования ВМ","Инфраструктура",f.path]]);
+ if(gate==="client"){add(gate,group,key,[["enable","Включить сервис выбранного провайдера и проверить его готовность","Администратор Штурвала","providers/overview/"],["instance","Создать экземпляр провайдера и проверить подключение; "+(family==="ssh"?"добавить подготовленные хосты":"сопоставить шаблон с версией Kubernetes"),"Администратор Штурвала","providers/overview/"]]);if(pool)add(gate,group,key,[["vip-pool","Согласовать пул VIP KubeAPI / Ingress, если выбранный способ балансировки его использует","Сеть","providers/overview/","optional"]]);else add(gate,group,key,[["cloud-lb","Согласовать способ выделения адресов KubeAPI / Ingress средствами провайдера или внешней балансировки","Сеть","cluster-deployment/first-cluster"]])}}
+ infra("management",manage,p.management);
+ if(p.clients.length)add("client","Клиентские кластеры · общие требования","c.common",[["sizing","Согласовать размеры и роли клиентских кластеров и резерв для масштабирования","Инфраструктура"],["network","Согласовать сети, DNS, NTP, CIDR, точки входа, доступ к реестру/зеркалу и связь с КУ","Сеть / Linux"],["version","Сверить поддерживаемые версии Kubernetes, ОС и компонентов","Администратор Штурвала"]],"cluster-deployment/requirements/");
+ p.clients.forEach(id=>{infra("client","Клиентский кластер",id);if(p.hybrid.includes(id)){add("client","Гибрид · "+provider(id)[1],"c."+id+".hybrid",[["hosts","Подготовить отдельные физические или виртуальные Worker-хосты Shturval v2, ОС и доступы","Linux / инфраструктура"],["instance","Настроить экземпляр Shturval v2; согласовать добавление Worker-группы после создания основного кластера","Администратор Штурвала"]],"providers/overview/")}});
+ p.integrations.forEach(id=>add("integration","Интеграции · "+C.integrations.find(x=>x[0]===id)[1],"i."+id,C.integrationRows[id],"",true));
+ return rows}
+ function scenarios(p){const r=[];p.clients.forEach(id=>{const name=provider(id)[1],prefix="s."+id;r.push({id:prefix+".create",title:name+": создать тестовый клиентский кластер и проверить состояние узлов",optional:false});if(id==="ssh")r.push({id:prefix+".scale",title:name+": добавить подготовленный узел, затем уменьшить тестовую группу",optional:true});else{r.push({id:prefix+".scale",title:name+": увеличить и уменьшить тестовую группу, сверив создание и удаление ВМ у провайдера",optional:true},{id:prefix+".delete",title:name+": удалить выделенный тестовый кластер и проверить освобождение ресурсов (после согласования)",optional:true});if(p.hybrid.includes(id))r.push({id:prefix+".hybrid",title:name+": подключить дополнительную Worker-группу Shturval v2 и проверить размещение нагрузки",optional:true})}});if(p.goal==="production")r.push({id:"s.prod.ha",title:"На изолированном тестовом окружении проверить согласованные сценарии отказа и восстановления",optional:true},{id:"s.prod.upgrade",title:"Проверить обновление в поддерживаемой конфигурации",optional:true});if(p.integrations.includes("csi"))r.push({id:"s.csi",title:"Создать тестовый PVC и проверить динамическое выделение тома",optional:true});if(p.integrations.includes("ldap"))r.push({id:"s.ldap",title:"Войти тестовым пользователем каталога и проверить разграничение доступа",optional:true});if(p.integrations.includes("s3"))r.push({id:"s.s3",title:"Проверить резервное копирование и восстановление тестовой нагрузки",optional:true});if(p.integrations.includes("gitops"))r.push({id:"s.gitops",title:"Развернуть тестовое приложение через GitOps",optional:true});if(p.integrations.includes("gpu"))r.push({id:"s.gpu",title:"Разместить тестовую GPU-нагрузку и проверить доступность ресурсов",optional:true});if(p.integrations.includes("lb"))r.push({id:"s.lb",title:"Проверить доступность тестового API и приложения через выбранный балансировщик",optional:true});return r}
+ function progress(rows,status){const applicable=rows.filter(x=>!(x.optional&&status[x.id]==="na"));return {total:applicable.length,done:applicable.filter(x=>status[x.id]==="done").length,na:rows.length-applicable.length}}
+ return {provider,normalize,defaultProfile,requirements,scenarios,warnings,progress}
+};
+const api={catalog,...makeRules(catalog)}; if(typeof module==='object'&&module.exports)module.exports=api;else root.PilotRules=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
