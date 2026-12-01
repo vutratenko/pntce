@@ -300,7 +300,7 @@ const catalog={
   },
   "families": {
     "ssh": {
-      "path": "providers/shturval-v2/",
+      "path": "providers/shturvalv2/",
       "rows": [
         [
           "hosts",
