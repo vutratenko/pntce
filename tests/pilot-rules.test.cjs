@@ -1,0 +1,29 @@
+const test = require('node:test');
+const R = require('../data/pilot-rules.js');
+const run=function testRules(R){
+ const assert=(test,msg)=>{if(!test)throw Error(msg)};
+ const make=p=>R.normalize(p),has=(rows,id)=>rows.some(x=>x.id===id);
+ let cases=0;
+ for(const circuit of ["open","closed"])for(const m of R.catalog.providers)for(const c of R.catalog.providers){
+  const p=make({circuit,management:m[0],clients:[c[0]],edition:"ee",version:"2.14.1"});
+  const a=R.requirements(p);
+  assert(new Set(a.map(x=>x.id)).size===a.length,"duplicate IDs");
+  assert(has(a,"m."+m[0]+".template")===(m[0]!=="ssh"),"management template");
+  assert(has(a,"c."+c[0]+".template")===(c[0]!=="ssh"),"client template");
+  assert(has(a,"m.closed.mirror")===(circuit==="closed"),"mirror");
+  assert(has(a,"c."+c[0]+".vip-pool")===c[4],"VIP pool");
+  assert(R.warnings(p).some(x=>x.includes("способ установки КУ"))===!m[3].includes(circuit),"management compatibility");
+  assert(R.scenarios(p).some(x=>x.id==="s."+c[0]+".delete")===(c[0]!=="ssh"),"automatic VM deletion scenario");
+  cases++;
+ }
+ const p=make({circuit:"closed",management:"ssh",clients:["zvirt","ssh","zvirt","invalid"],hybrid:["zvirt","ssh","invalid"],integrations:["ldap","csi"],goal:"production",edition:"ce",version:"2.15.0"});
+ const a=R.requirements(p);
+ assert(p.clients.length===2&&p.hybrid.length===1,"normalize profile");
+ assert(has(a,"c.zvirt.hybrid.hosts")&&has(a,"m.prod.ha"),"hybrid and production");
+ assert(R.warnings(p).some(x=>x.includes("Закрытая установка"))&&R.warnings(p).some(x=>x.includes("2.14.1")),"edition/version warning");
+ assert(has(a,"i.ldap.directory")&&has(a,"i.csi.storage"),"integrations");
+ const rows=[{id:"required",optional:false},{id:"optional",optional:true},{id:"done",optional:true}];const v=R.progress(rows,{required:"na",optional:"na",done:"done"});assert(v.total===2&&v.done===1&&v.na===1,"N/A must not bypass mandatory checks");
+ assert(R.normalize(null).clients.length===0,"invalid input");
+ return cases
+};
+test('provider, circuit, hybrid, integration and progress rules',()=>run(R));
