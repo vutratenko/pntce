@@ -30,7 +30,7 @@ function openConfig(){configFold.d.open=true;configFold.d.scrollIntoView({block:
 function configButton(parent){const b=button(parent,"Уточнить конфигурацию",openConfig);b.classList.add("adaptive-quiet");return b}
 function selected(){return !!(profile.management||profile.clients.length||profile.circuit)}
 function refreshFoldCounts(){
- configFold.count.textContent=profile.management&&profile.clients.length?"Настроено":selected()?"В процессе":"По желанию";
+ configFold.count.textContent=profile.management&&profile.clients.length&&profile.circuit?"Выбрано":selected()?"В процессе":"По желанию";
  readyFold.count.textContent=profile.management&&profile.clients.length&&profile.circuit?progressText(rows()):"";
  practiceFold.count.textContent=R.scenarios(profile).length?progressText(R.scenarios(profile)):"";
 }
@@ -96,7 +96,7 @@ function refreshGates(){const rr=rows();for(const [gate,node] of gateNodes){cons
 function renderReadiness(){
  readiness.replaceChildren();gateNodes.clear();
  pick(readiness,"p","adaptive-desc","Не обязательно готовить всё сразу. Сначала подготовьте окружение для кластера управления. Клиентские кластеры и интеграции можно готовить параллельно.");
- if(!profile.management||!profile.clients.length||!profile.circuit){pick(readiness,"p","adaptive-desc","Чтобы увидеть подходящие требования, выберите контур и провайдеров на предыдущем шаге.");configButton(readiness);refreshGates();return}
+ if(!(profile.management&&profile.circuit)&&!profile.clients.length){pick(readiness,"p","adaptive-desc","Чтобы увидеть подходящие требования, выберите инфраструктуру кластера управления или клиентских кластеров на предыдущем шаге.");configButton(readiness);refreshGates();return}
 
  const rr=rows();const gates=[["management","Перед установкой кластера управления"],["client","Перед созданием клиентских кластеров"],["integration","Подготовьте нужные интеграции"]];
  for(const [gate,label] of gates){const items=rr.filter(x=>x.gate===gate);if(!items.length&&gate!=="client")continue;const panel=pick(readiness,"div","adaptive-gate");const head=pick(panel,"div","adaptive-gate-head");pick(head,"h4","",label);const count=pick(head,"span","adaptive-count",progressText(items));const flag=pick(panel,"p","adaptive-flag","");const node={count,flag,groups:[]};gateNodes.set(gate,node);if(!items.length){pick(panel,"p","adaptive-desc","Выберите провайдер клиентского кластера в конфигураторе.");continue}
