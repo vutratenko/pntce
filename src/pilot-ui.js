@@ -31,7 +31,7 @@ function configButton(parent){const b=button(parent,"Уточнить конфи
 function selected(){return !!(profile.management||profile.clients.length||profile.circuit)}
 function refreshFoldCounts(){
  configFold.count.textContent=profile.management&&profile.clients.length?"Настроено":selected()?"В процессе":"По желанию";
- readyFold.count.textContent=selected()?progressText(rows()):"";
+ readyFold.count.textContent=profile.management&&profile.clients.length&&profile.circuit?progressText(rows()):"";
  practiceFold.count.textContent=R.scenarios(profile).length?progressText(R.scenarios(profile)):"";
 }
 const notice=create("p","adaptive-status");notice.setAttribute("role","status");
@@ -41,9 +41,9 @@ const persist=()=>{try{localStorage.setItem(KEY2,JSON.stringify({profile,marks})
 function button(parent,label,fn,primary=false){const b=pick(parent,"button","btn"+(primary?" primary":""),label);b.type="button";b.addEventListener("click",fn);return b}
 function link(parent,title,url){const a=pick(parent,"a","adaptive-link",title);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a}
 function title(parent,label,description){pick(parent,"h3","adaptive-title",label);if(description)pick(parent,"p","adaptive-desc",description)}
-function field(parent,label,choices,value,fn,placeholder){const wrap=pick(parent,"label","adaptive-field");pick(wrap,"span","",label);const sel=pick(wrap,"select","");if(placeholder){const o=pick(sel,"option","",placeholder);o.value=""}for(const [id,name] of choices){const o=pick(sel,"option","",name);o.value=id}sel.value=value;sel.addEventListener("change",()=>fn(sel.value));return sel}
-function apply(p,{rebuild=true}={}){profile=R.normalize(p);persist();if(rebuild)render();else{renderWarnings();renderReadiness();renderRoute();renderPractice()} }
-function flags(parent,label,choices,current,onChange){const fs=pick(parent,"fieldset","adaptive-flags");pick(fs,"legend","",label);const grid=pick(fs,"div","adaptive-options");for(const [id,name] of choices){const l=pick(grid,"label","adaptive-choice"),c=pick(l,"input","");c.type="checkbox";c.checked=current.includes(id);pick(l,"span","",name);c.addEventListener("change",()=>onChange(c.checked?[...current,id]:current.filter(x=>x!==id)))}return fs}
+function field(parent,label,choices,value,fn,placeholder){const wrap=pick(parent,"label","adaptive-field");pick(wrap,"span","",label);const sel=pick(wrap,"select","");sel.dataset.pilotControl=label;if(placeholder){const o=pick(sel,"option","",placeholder);o.value=""}for(const [id,name] of choices){const o=pick(sel,"option","",name);o.value=id}sel.value=value;sel.addEventListener("change",()=>fn(sel.value));return sel}
+function apply(p,{rebuild=true}={}){const focusKey=document.activeElement?.dataset?.pilotControl;profile=R.normalize(p);persist();if(rebuild){render();if(focusKey){const control=[...setup.querySelectorAll("[data-pilot-control]")].find(x=>x.dataset.pilotControl===focusKey);control?.focus({preventScroll:true})}}else{renderWarnings();renderReadiness();renderRoute();renderPractice();refreshFoldCounts()} }
+function flags(parent,label,choices,current,onChange){const fs=pick(parent,"fieldset","adaptive-flags");pick(fs,"legend","",label);const grid=pick(fs,"div","adaptive-options");for(const [id,name] of choices){const l=pick(grid,"label","adaptive-choice"),c=pick(l,"input","");c.type="checkbox";c.dataset.pilotControl=label+":"+id;c.checked=current.includes(id);pick(l,"span","",name);c.addEventListener("change",()=>onChange(c.checked?[...current,id]:current.filter(x=>x!==id)))}return fs}
 let warningsMount,mgmtMount,hybridMount;
 function renderConfig(){
  const extraOpen=setup.querySelector(".pilot-extra")?.open||false;
@@ -92,7 +92,7 @@ function markRow(parent,r,change){
  function set(v){marks[r.id]=v;sync();persist();change();refreshFoldCounts()}
  input.addEventListener("change",()=>set(input.checked?"done":"todo"));sync();
 }
-function refreshGates(){const rr=rows();for(const [gate,node] of gateNodes){const items=rr.filter(x=>x.gate===gate);node.count.textContent=progressText(items);node.flag.textContent=gate==="integration"?"По согласованному плану":gateState(gate,items)?"Готово к следующему шагу":"Требуется подготовка";node.flag.dataset.ready=String(gateState(gate,items));for(const g of node.groups)g.count.textContent=progressText(g.items)}renderRoute();refreshFoldCounts()}
+function refreshGates(){const rr=rows();for(const [gate,node] of gateNodes){const items=rr.filter(x=>x.gate===gate);node.count.textContent=progressText(items);node.flag.textContent=gate==="integration"?"Готовьте по мере необходимости":gateState(gate,items)?"Всё готово":"Ещё есть что подготовить";node.flag.dataset.ready=String(gateState(gate,items));for(const g of node.groups)g.count.textContent=progressText(g.items)}renderRoute();refreshFoldCounts()}
 function renderReadiness(){
  readiness.replaceChildren();gateNodes.clear();
  pick(readiness,"p","adaptive-desc","Не обязательно готовить всё сразу. Сначала подготовьте окружение для кластера управления. Клиентские кластеры и интеграции можно готовить параллельно.");
@@ -112,7 +112,7 @@ function renderRoute(){route.replaceChildren();pick(route,"p","adaptive-desc","�
  const steps=[["Подготовка КУ",profile.circuit==="closed"?"Машина shtil и зеркало":profile.circuit==="open"?"Машина shtil и доступ к registry":"Выберите контур"],["Установка КУ",pname(profile.management)+(profile.management&&profile.management!=="ssh"?" · автоматическое создание ВМ":profile.management==="ssh"?" · готовые узлы":"")],["Подготовка клиентской инфраструктуры",profile.clients.length?profile.clients.map(pname).join(", "):"Выберите провайдеры"],["Первый клиентский кластер","Пул VIP (где применимо), экземпляр провайдера, шаблон или хосты, создание кластера"],["Первое приложение","Проверка доступности и базовых операций"]];
  const ol=pick(route,"ol","adaptive-route");steps.forEach(([h,t])=>{const li=pick(ol,"li","");pick(li,"strong","",h);pick(li,"span","",t)});
  const rr=rows();const a=pick(route,"div","adaptive-route-flags");for(const [g,t] of [["management","КУ"],["client","Клиентская инфраструктура"]]){const items=rr.filter(x=>x.gate===g);const p=pick(a,"p","",t+": "+(gateState(g,items)?"готово":progressText(items)));p.dataset.ready=String(gateState(g,items))}
- const tip=pick(route,"p","adaptive-hint");pick(tip,"strong","","Совет Шкипера. ");tip.append(document.createTextNode(profile.management==="ssh"?"Подготовьте дополнительные хосты заранее, если хотите проверить масштабирование.":profile.circuit==="closed"?"Проверьте доступность зеркала и доверие к его сертификатам до начала установки.":"Доступ к API гипервизора ещё не гарантирует, что ВМ смогут запуститься: проверьте сеть, шаблон и резерв ресурсов."));
+ const tip=pick(route,"p","adaptive-hint");pick(tip,"strong","","Совет Шкипера. ");tip.append(document.createTextNode(profile.management==="ssh"?"Подготовьте пару дополнительных хостов, если хотите попробовать масштабирование.":profile.circuit==="closed"?"Проверьте доступность зеркала и его сертификаты до начала установки.":profile.management?"Даже если API гипервизора доступен, убедитесь, что есть подходящий шаблон, сеть и свободные ресурсы для ВМ.":"Если пока не определились с инфраструктурой, обсудите варианты с инженером до начала установки."));
  link(route,"Быстрый старт ↗",C.docs+"platform-admin/quick-start/");
 }
 function renderPractice(){practice.replaceChildren();pick(practice,"p","adaptive-desc","Когда первый кластер заработает, попробуйте выполнить несколько привычных операций самостоятельно. Выберите те, которые пригодятся в вашей работе. Используйте отдельное тестовое окружение.");
