@@ -22,7 +22,7 @@
 .deck-segment{grid-column:1/-1;height:3px;border-radius:2px;background:#263438;overflow:hidden}
 .deck-segment-fill{display:block;height:100%;width:0;background:var(--accent);transition:width .25s ease}
 .deck-ready .navlink.active .deck-segment{background:#1b5856}
-.deck-screenlabel{font-size:11px;color:var(--muted);margin:7px 0 0;letter-spacing:.035em}
+.deck-screenlabel{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
 .deck-ready #main>[hidden],.deck-ready .deck-controls[hidden],.deck-ready .deck-controls [hidden]{display:none!important}
 .deck-ready #main{min-height:0}
 .deck-ready .hero{margin:0;min-height:480px;padding:0 30px;background:#03080c}
@@ -55,7 +55,7 @@
 .deck-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;color:var(--muted);font-size:12px;padding:10px 0 0}
 .deck-helper{margin-right:auto}.deck-tools a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 .deck-tools a:hover{color:var(--accent)}
-.deck-ready footer{margin-top:16px;padding:16px 0 24px;font-size:11px;border-color:#1b292e}
+.deck-ready .deck-tools{padding-bottom:24px}
 .deck-ready h1:focus,.deck-ready h2:focus{outline:none}
 .deck-enter-forward{animation:deck-forward .25s ease-out both}.deck-enter-back{animation:deck-back .25s ease-out both}
 @keyframes deck-forward{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
