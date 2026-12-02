@@ -10,7 +10,7 @@ const pname=id=>R.provider(id)?.[1]||"Не выбран";
 const statusMap=raw=>{const out=Object.create(null);if(raw&&typeof raw==="object"&&!Array.isArray(raw))for(const [k,v] of Object.entries(raw)){if(/^[a-z0-9][a-z0-9.-]{0,100}$/.test(k)&&["done","todo","na"].includes(v))out[k]=v}return out};
 let profile=R.defaultProfile(),marks=Object.create(null),storage=true;
 try{const saved=JSON.parse(localStorage.getItem(KEY2)||"null");if(saved){profile=R.normalize(saved.profile);marks=statusMap(saved.marks)}}catch(e){storage=false}
-const stage1=document.querySelector("#stage-1"),stage2=document.querySelector("#stage-2"),stage3=document.querySelector("#stage-3");
+const stage1=document.querySelector("#stage-2"),stage2=document.querySelector("#stage-3"),stage3=document.querySelector("#stage-4");
 if(!stage1||!stage2||!stage3)return;
 // Technical content is a second layer of the original 13 steps.
 function fold(parent,id,label,cls){
@@ -21,10 +21,11 @@ function fold(parent,id,label,cls){
  const body=pick(d,"div","adaptive "+cls);
  return {d,count,body};
 }
-const configFold=fold(stage1.querySelectorAll(".step")[2],"pilot-config","Подобрать программу под вашу инфраструктуру","config");
-const readyFold=fold(stage1.querySelectorAll(".step")[3],"pilot-readiness","Чек-лист подготовки инфраструктуры","readiness");
+const configFold=fold(stage1.querySelectorAll(".step")[1],"pilot-config","Согласовать техническую конфигурацию","config");
+const readyFold=fold(stage2.querySelectorAll(".step")[0],"pilot-readiness","Чек-лист подготовки инфраструктуры","readiness");
 const routeFold=fold(stage2.querySelectorAll(".step")[1],"pilot-install-route","Посмотреть, как будет проходить установка","route");
 const practiceFold=fold(stage3.querySelectorAll(".step")[0],"pilot-practice","Посмотреть сценарии для вашей инфраструктуры","practice");
+configFold.d.open=true;
 const setup=configFold.body,readiness=readyFold.body,route=routeFold.body,practice=practiceFold.body;
 function openConfig(){configFold.d.open=true;configFold.d.scrollIntoView({block:"start"});configFold.d.querySelector("summary").focus()}
 function configButton(parent){const b=button(parent,"Уточнить конфигурацию",openConfig);b.classList.add("adaptive-quiet");return b}
@@ -49,7 +50,7 @@ function renderConfig(){
  const extraOpen=setup.querySelector(".pilot-extra")?.open||false;
  const clientsOpen=setup.querySelector(".pilot-clients")?.open||false;
  setup.replaceChildren();
- pick(setup,"p","adaptive-desc","Расскажите, где планируете развернуть Штурвал. Мы подберём рекомендации для вашей инфраструктуры. Если ещё не определились с архитектурой, обсудите её с нашим инженером и вернитесь к этому шагу позже.");
+ pick(setup,"p","adaptive-desc","Выберите параметры совместно с инженером на архитектурной сессии. На их основе появятся требования к развёртыванию и дополнительные практические сценарии. Если решение пока не принято, оставьте поле пустым и внесите вопрос в паспорт.");
  const grid=pick(setup,"div","adaptive-fields");
  field(grid,"Как будет устроен контур?",[["open","Открытый — есть доступ к registry"],["closed","Закрытый — используем зеркало"]],profile.circuit,v=>apply({...profile,circuit:v}),"Пока не определились");
  const mgmtOptions=C.providers.filter(x=>profile.circuit?x[3].includes(profile.circuit):x[3].length).map(x=>[x[0],x[1]]);
@@ -128,8 +129,8 @@ function template(kind){const contexts=[...(profile.management?[["КУ",profile.
  else csv("pilot-integrations",["Интеграция","Параметр / проверка","Ответственный","Комментарий (без секретов)"],rows().filter(r=>r.gate==="integration").map(r=>[r.group,r.title,r.owner,""]))
 }
 function summary(){const rr=rows(),ss=R.scenarios(profile);const lines=["Конфигурация пилота", "Цель: "+labels(C.goals,profile.goal),"Редакция: "+labels(C.editions,profile.edition),"Версия: "+(profile.version||"Не указана"),"Контур: "+(profile.circuit==="open"?"Открытый":profile.circuit==="closed"?"Закрытый":"Не выбран"),"КУ: "+pname(profile.management),"Клиентские: "+profile.clients.map(pname).join(", "),"Гибрид: "+profile.hybrid.map(pname).join(", "),"Интеграции: "+profile.integrations.map(x=>labels(C.integrations,x)).join(", "),...R.warnings(profile).map(x=>"Уточнить: "+x),"","Техническая готовность"];rr.forEach(r=>lines.push("["+statusFor(r)+"] "+r.group+" — "+r.title));lines.push("","Дополнительные практические сценарии");ss.forEach(r=>lines.push("["+statusFor(r)+"] "+r.title));return lines.join("\n")}
-const notesMount=document.querySelector("#notes .notes-actions");if(notesMount){const transfer=pick(notesMount.parentElement||notesMount.parentNode,"details","pilot-transfer");pick(transfer,"summary","","Перенести заметки и прогресс в другой браузер");const transferActions=pick(transfer,"div","notes-actions");button(transferActions,"Скачать профиль (.json)",()=>downloadFile("shturval-pilot.json","application/json;charset=utf-8",JSON.stringify({schema:1,profile,marks,journey:{done:state.done,notes:state.notes}},null,2)));
- const input=create("input","");input.type="file";input.accept=".json,application/json";input.hidden=true;transferActions.append(input);button(transferActions,"Загрузить профиль",()=>input.click());input.addEventListener("change",async()=>{const file=input.files?.[0];input.value="";if(!file)return;try{if(file.size>2*1024*1024)throw Error("Файл слишком большой");const data=JSON.parse(await file.text());if(!data||data.schema!==1||!data.profile||typeof data.profile!=="object"||Array.isArray(data.profile)||!data.journey||typeof data.journey!=="object"||typeof data.journey.notes!=="string"||!data.journey.done||typeof data.journey.done!=="object")throw Error("Неверный формат профиля");if(!confirm("Заменить текущий профиль, отметки и заметки данными из файла?"))return;profile=R.normalize(data.profile);marks=statusMap(data.marks);const done={};all.forEach(a=>{if(data.journey.done[a.key]===true)done[a.key]=true});state={done,notes:data.journey.notes.slice(0,500000)};all.forEach(a=>a.input.checked=state.done[a.key]===true);ta.value=state.notes;save();update();persist();render();alert("Профиль импортирован.")}catch(e){alert("Не удалось импортировать профиль: "+e.message)}})}
+const notesMount=document.querySelector("#notes .notes-actions");if(notesMount){const transfer=pick(notesMount.parentElement||notesMount.parentNode,"details","pilot-transfer");pick(transfer,"summary","","Перенести заметки и прогресс в другой браузер");transfer.id="pilot-transfer";const transferActions=pick(transfer,"div","notes-actions");const pass=document.querySelector("#pilot-passport .notes-actions");if(pass){const jump=pick(pass,"a","btn","Перенос паспорта и прогресса (.json)");jump.href="#pilot-transfer";jump.addEventListener("click",()=>{transfer.open=true})}button(transferActions,"Скачать профиль (.json)",()=>downloadFile("shturval-pilot.json","application/json;charset=utf-8",JSON.stringify({schema:1,profile,marks,journey:{done:state.done,notes:state.notes,passport:state.passport}},null,2)));
+ const input=create("input","");input.type="file";input.accept=".json,application/json";input.hidden=true;transferActions.append(input);button(transferActions,"Загрузить профиль",()=>input.click());input.addEventListener("change",async()=>{const file=input.files?.[0];input.value="";if(!file)return;try{if(file.size>2*1024*1024)throw Error("Файл слишком большой");const data=JSON.parse(await file.text());if(!data||data.schema!==1||!data.profile||typeof data.profile!=="object"||Array.isArray(data.profile)||!data.journey||typeof data.journey!=="object"||typeof data.journey.notes!=="string"||!data.journey.done||typeof data.journey.done!=="object")throw Error("Неверный формат профиля");if(!confirm("Заменить текущий профиль, отметки и заметки данными из файла?"))return;profile=R.normalize(data.profile);marks=statusMap(data.marks);const done={};all.forEach(a=>{if(data.journey.done[a.key]===true)done[a.key]=true});state={done,notes:data.journey.notes.slice(0,500000),passport:normalizePassport(data.journey.passport)};refreshPassport();all.forEach(a=>a.input.checked=state.done[a.key]===true);ta.value=state.notes;save();update();persist();render();alert("Профиль импортирован.")}catch(e){alert("Не удалось импортировать профиль: "+e.message)}})}
 window.PilotUI={summary,reset(){profile=R.defaultProfile();marks=Object.create(null);persist();render()}};
 // Native disclosure state is also respected when printing. Full results remain available in TXT/JSON/CSV.
 render();
