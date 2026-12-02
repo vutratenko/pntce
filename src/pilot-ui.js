@@ -26,7 +26,7 @@ const readyFold=fold(stage2.querySelectorAll(".step")[0],"pilot-readiness","Че
 const routeFold=fold(stage2.querySelectorAll(".step")[1],"pilot-install-route","Посмотреть, как будет проходить установка","route");
 const practiceFold=fold(stage3.querySelectorAll(".step")[0],"pilot-practice","Посмотреть сценарии для вашей инфраструктуры","practice");
 const setup=configFold.body,readiness=readyFold.body,route=routeFold.body,practice=practiceFold.body;
-function openConfig(){configFold.d.open=true;configFold.d.scrollIntoView({block:"start"});configFold.d.querySelector("summary").focus()}
+function openConfig(){configFold.d.open=true;if(window.PilotDeck){window.PilotDeck.navigate("pilot-config");return}configFold.d.scrollIntoView({block:"start"});configFold.d.querySelector("summary").focus()}
 function configButton(parent){const b=button(parent,"Уточнить конфигурацию",openConfig);b.classList.add("adaptive-quiet");return b}
 function selected(){return !!(profile.management||profile.clients.length||profile.circuit)}
 function refreshFoldCounts(){
