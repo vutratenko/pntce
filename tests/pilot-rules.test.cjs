@@ -70,6 +70,19 @@ const run=function testRules(R){
  }
  const regular=make({edition:"ee",version:"2.15.0",management:"vsphere",clients:["vsphere"],integrations:["gitops"]});
  assert(R.integrationAllowed(regular,"gitops")&&R.scenarios(regular).some(x=>x.id==="s.gitops"),"non-certified GitOps unchanged");
+ for(const fstec of ["","yes","no"])for(const ml of ["","yes","no"]){
+ const p=R.changeNeeds(make({edition:"unknown"}),{needFstec:fstec,needML:ml});
+ assert(p.needFstec===fstec&&p.needML===ml,"persist needs");
+ if(fstec==="yes"&&ml==="yes")assert(R.needsConflict(p)&&p.edition==="unknown"&&R.requirements(p).length===0&&R.scenarios(p).length===0,"conflict blocks plan");
+ else if(fstec==="yes")assert(p.edition==="fstec"&&p.version==="2.11.0","automatic certified");
+ else if(ml==="yes")assert(p.edition==="ml","automatic ML");
+ else if(fstec==="no"&&ml==="no")assert(p.edition==="ee"&&R.editionsForNeeds(p).includes("ce"),"standard edition");
+ cases++;
+ }
+ const migrated=R.changeNeeds(make({edition:"ee",version:"2.15.0",management:"vsphere",clients:["ssh-cloud","yc"],integrations:["gitops","csi"]}),{needFstec:"yes"});
+ assert(migrated.edition==="fstec"&&migrated.version==="2.11.0"&&!migrated.management&&migrated.clients.join(",")==="ssh-cloud"&&migrated.integrations.join(",")==="csi","dependent selections");
+ const invalid=make({edition:"ee",version:"2.15.0",needFstec:"yes"});
+ assert(!R.editionMatchesNeeds(invalid)&&!R.requirements(invalid).length,"invalid imported recommendation");
  return cases
 };
 test('provider, circuit, hybrid, integration and progress rules',()=>run(R));
