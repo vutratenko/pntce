@@ -24,6 +24,11 @@ const run=function testRules(R){
  assert(has(a,"i.ldap.directory")&&has(a,"i.csi.storage"),"integrations");
  const rows=[{id:"required",optional:false},{id:"optional",optional:true},{id:"done",optional:true}];const v=R.progress(rows,{required:"na",optional:"na",done:"done"});assert(v.total===2&&v.done===1&&v.na===1,"N/A must not bypass mandatory checks");
  assert(R.normalize(null).clients.length===0,"invalid input");
+ assert(R.catalog.versions.join(",")==="2.15.0,2.14.1,2.14.0,2.13.1,2.13.0,2.12.1,2.12.0,2.11.0","release options");
+ assert(R.normalize({version:"2.15.0-custom"}).version==="2.15.0-custom","legacy version retained");
+ assert(has(a,"m.common.license-ready")&&has(a,"m.common.installer-runtime")&&has(a,"m.closed.mirror-preflight")&&has(a,"c.common.topology"),"additional readiness checks");
+ assert(R.scenarios(p).some(x=>x.id==="s.quickstart.health"),"health scenario");
+ assert(R.warnings(p).some(x=>x.includes("ещё не сверены")),"2.15 verification warning");
  return cases
 };
 test('provider, circuit, hybrid, integration and progress rules',()=>run(R));
