@@ -45,7 +45,7 @@ prev.type=next.type="button";controls.append(prev,position,next);main.after(cont
 const tools=make("div","deck-tools");
 const help=make("a","","Сопровождение"),report=make("a","","Заметки и экспорт");help.href="#support";report.href="#notes";
 tools.append(make("span","deck-helper","Команда Штурвала рядом на всех этапах"),help,report);controls.after(tools);
-let current="welcome",lastStage="stage-1",initialized=false;
+let current="welcome",lastStage="stage-1",auxReturn=null,initialized=false;
 function resolve(id){
  if(!id||id==="top"||id==="welcome")return {panel:hero,target:null};
  const target=document.getElementById(id);if(!target)return null;
@@ -67,6 +67,7 @@ function refresh(){
 function display(id,{focus=true,scroll=true}={}){
  const resolved=resolve(id);if(!resolved)return false;
  const {panel,target}=resolved,old=current,i=indexOf(panel.id),before=panels.findIndex(p=>p.id===old),after=panels.indexOf(panel);
+ if(initialized&&(panel===notes||panel===support)&&sequence.some(p=>p.id===old))auxReturn=old;
  current=panel.id;panels.forEach(p=>{p.hidden=p!==panel});document.body.dataset.deckView=current;
  remember(current);
  if(old!==current&&initialized){panel.classList.remove("deck-enter-forward","deck-enter-back");void panel.offsetWidth;panel.classList.add(after>=before?"deck-enter-forward":"deck-enter-back")}
@@ -75,7 +76,7 @@ function display(id,{focus=true,scroll=true}={}){
  screenLabel.textContent=i>=0?"Этап "+(i+1)+" из "+slides.length+" · "+names[i]:panel===hero?"Ваш пилот Штурвала":panel===orientation?"Вместе на каждом этапе":panel===support?"Помощь на протяжении пилота":"Заметки и результаты";
  position.textContent=i>=0?String(i+1).padStart(2,"0")+" / 05":"";
  controls.hidden=panel===hero;
- prev.textContent=aux?"← К маршруту":panel===orientation?"← В начало":"← Назад";
+ prev.textContent=aux?(auxReturn==="pilot-intro"?"← К знакомству":"← К маршруту"):panel===orientation?"← В начало":"← Назад";
  next.textContent=panel===orientation?"К первому этапу →":i===0?"Спланируем пилот вместе →":i>=0?(i===4?"Заметки и экспорт →":"Далее: "+names[i+1]+" →"):"Вернуться к маршруту →";
  next.hidden=aux;prev.hidden=false;
  refresh();
@@ -88,7 +89,7 @@ function navigate(id,{replace=false,focus=true,scroll=true}={}){
  const hash="#"+id;if(location.hash!==hash){if(replace)history.replaceState(null,"",hash);else history.pushState(null,"",hash)}
  return display(id,{focus,scroll});
 }
-prev.addEventListener("click",()=>{const n=sequence.findIndex(p=>p.id===current);navigate(n>0?sequence[n-1].id:lastStage)});
+prev.addEventListener("click",()=>{const n=sequence.findIndex(p=>p.id===current);navigate(n>0?sequence[n-1].id:n<0?(auxReturn||lastStage):"welcome")});
 next.addEventListener("click",()=>{const n=sequence.findIndex(p=>p.id===current);navigate(n===sequence.length-1?"notes":n>=0?sequence[n+1].id:lastStage)});
 document.addEventListener("click",e=>{if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute("href").slice(1);if(resolve(id)){e.preventDefault();navigate(id)}});
 window.addEventListener("popstate",()=>display(location.hash.slice(1)||"welcome"));window.addEventListener("hashchange",()=>{const id=location.hash.slice(1)||"welcome";if(resolve(id))display(id)});
