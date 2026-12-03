@@ -35,7 +35,7 @@ for(const panel of [...slides,support]){
  const head=panel.querySelector(".stage-head"),foot=panel.querySelector(".stage-foot"),tip=panel.querySelector(".tip");
  // One compact content column with supporting outcome on the left.
  if(foot&&head){foot.classList.add("deck-outcome");const result=foot.querySelector("b");if(result)result.textContent="Результат этапа";head.append(foot)}
- if(tip&&head){const d=make("details","deck-tip"),sum=make("summary","","Совет Шкипера");d.append(sum);const text=tip.querySelector("div");if(text){text.querySelector("strong")?.remove();d.append(make("p","",text.textContent))}head.append(d);tip.remove()}
+ if(tip&&head){const d=make("details","deck-tip"),sum=make("summary","","Совет Валеры");d.append(sum);const text=tip.querySelector("div");if(text){text.querySelector("strong")?.remove();d.append(make("p","",text.textContent))}head.append(d);tip.remove()}
  panel.querySelectorAll(".step").forEach(compactStep);
 }
 notes.classList.add("deck-notes");
