@@ -12,7 +12,7 @@ const run=function testRules(R){
   assert(has(a,"c."+c[0]+".template")===(c[0]!=="ssh"),"client template");
   assert(has(a,"m.closed.mirror")===(circuit==="closed"),"mirror");
   assert(has(a,"c."+c[0]+".vip-pool")===c[4],"VIP pool");
-  assert(R.warnings(p).some(x=>x.includes("способ установки КУ"))===!R.managementAllowed(p,m[0],circuit),"management compatibility");
+  assert(R.warnings(p).some(x=>x.includes("способ установки КУ")||x.includes("согласовать с инженером схему установки"))===!R.managementAllowed(p,m[0],circuit),"management compatibility");
   assert(R.scenarios(p).some(x=>x.id==="s."+c[0]+".delete")===(c[0]!=="ssh"),"automatic VM deletion scenario");
   cases++;
  }
@@ -32,7 +32,15 @@ const run=function testRules(R){
  assert(has(a,"m.v215.sizing")&&has(a,"m.v215.closed.mirror-size")&&has(a,"c.v215.version"),"2.15 requirements");
  assert(a.every(x=>x.doc.startsWith(R.catalog.docs)),"versioned documentation");
  assert(R.managementAllowed(make({version:"2.15.0"}),"yc","open")&&!R.managementAllowed(make({version:"2.14.1"}),"yc","open")&&!R.managementAllowed(p,"yc","closed"),"experimental Yandex Cloud");
- assert(!R.clientAllowed(p,"vk")&&R.clientAllowed(p,"ssh"),"closed client providers");
+ assert(R.clientAllowed(p,"vk")&&R.clientAllowed(p,"yc")&&R.clientAllowed(p,"ssh"),"closed client providers");
+ assert(R.versionsForEdition("fstec").join(",")==="2.11.0","certified editions");
+ assert(R.versionsForEdition("ml").join(",")==="2.15.0,2.14.1,2.14.0","ML editions");
+ assert(!R.editionVersionAllowed("ml","2.13.1")&&!R.editionVersionAllowed("fstec","2.15.0"),"edition limits");
+ assert(R.warnings(make({edition:"fstec",version:"2.15.0"})).some(x=>x.includes("только в версии 2.11.0")),"imported incompatible version warning");
+ assert(R.managementSelectable(make({}),"yc","open")&&R.managementSelectable(make({}),"yc","closed"),"YC shown before version selection");
+ const isolated=make({version:"2.15.0",edition:"ee",circuit:"closed",management:"yc",clients:["yc","openstack"]});
+ assert(R.managementSelectable(isolated,"yc","closed")&&!R.managementAllowed(isolated,"yc","closed"),"closed YC selectable with approval");
+ assert(has(R.requirements(isolated),"m.yc.isolated.api")&&has(R.requirements(isolated),"c.yc.isolated.api")&&has(R.requirements(isolated),"c.openstack.isolated.api"),"isolated cloud checks");
  const legacy=make({version:"2.14.1",circuit:"open",management:"ssh",clients:["ssh"]});assert(!has(R.requirements(legacy),"m.v215.sizing")&&R.warnings(legacy).some(x=>x.includes("Базовый чек-лист")),"older release scope");
  assert(has(R.requirements(make({...p,integrations:["oidc"]})),"i.oidc.endpoint"),"OIDC");
  return cases

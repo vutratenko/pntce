@@ -28,9 +28,9 @@ const practiceFold=fold(stage3.querySelectorAll(".step")[0],"pilot-practice","П
 const setup=configFold.body,readiness=readyFold.body,route=routeFold.body,practice=practiceFold.body;
 function openConfig(){configFold.d.open=true;if(window.PilotDeck){window.PilotDeck.navigate("pilot-config");return}configFold.d.scrollIntoView({block:"start"});configFold.d.querySelector("summary").focus()}
 function configButton(parent){const b=button(parent,"Уточнить конфигурацию",openConfig);b.classList.add("adaptive-quiet");return b}
-function selected(){return !!(profile.management||profile.clients.length||profile.circuit)}
+function selected(){return !!(profile.management||profile.clients.length||profile.circuit||profile.version||profile.edition!=="unknown")}
 function refreshFoldCounts(){
- configFold.count.textContent=profile.management&&profile.clients.length&&profile.circuit?"Выбрано":selected()?"В процессе":"По желанию";
+ configFold.count.textContent=validManagement()&&profile.clients.length?"Выбрано":selected()?"В процессе":"По желанию";
  readyFold.count.textContent=profile.management&&profile.clients.length&&profile.circuit?progressText(rows()):"";
  practiceFold.count.textContent=R.scenarios(profile).length?progressText(R.scenarios(profile)):"";
 }
@@ -41,7 +41,7 @@ const persist=()=>{try{localStorage.setItem(KEY2,JSON.stringify({profile,marks})
 function button(parent,label,fn,primary=false){const b=pick(parent,"button","btn"+(primary?" primary":""),label);b.type="button";b.addEventListener("click",fn);return b}
 function link(parent,title,url){const a=pick(parent,"a","adaptive-link",title);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a}
 function title(parent,label,description){pick(parent,"h3","adaptive-title",label);if(description)pick(parent,"p","adaptive-desc",description)}
-function field(parent,label,choices,value,fn,placeholder){const wrap=pick(parent,"label","adaptive-field");pick(wrap,"span","",label);const sel=pick(wrap,"select","");sel.dataset.pilotControl=label;if(placeholder){const o=pick(sel,"option","",placeholder);o.value=""}for(const [id,name] of choices){const o=pick(sel,"option","",name);o.value=id}sel.value=value;sel.addEventListener("change",()=>fn(sel.value));return sel}
+function field(parent,label,choices,value,fn,placeholder){const wrap=pick(parent,"label","adaptive-field");pick(wrap,"span","",label);const sel=pick(wrap,"select","");sel.dataset.pilotControl=label;if(placeholder){const o=pick(sel,"option","",placeholder);o.value=""}for(const [id,name,disabled] of choices){const o=pick(sel,"option","",name);o.value=id;o.disabled=!!disabled}sel.value=value;sel.addEventListener("change",()=>fn(sel.value));return sel}
 function apply(p,{rebuild=true}={}){const focusKey=document.activeElement?.dataset?.pilotControl;profile=R.normalize(p);persist();if(rebuild){render();if(focusKey){const control=[...setup.querySelectorAll("[data-pilot-control]")].find(x=>x.dataset.pilotControl===focusKey);control?.focus({preventScroll:true})}}else{renderWarnings();renderReadiness();renderRoute();renderPractice();refreshFoldCounts()} }
 function flags(parent,label,choices,current,onChange){const fs=pick(parent,"fieldset","adaptive-flags");pick(fs,"legend","",label);const grid=pick(fs,"div","adaptive-options");for(const [id,name] of choices){const l=pick(grid,"label","adaptive-choice"),c=pick(l,"input","");c.type="checkbox";c.dataset.pilotControl=label+":"+id;c.checked=current.includes(id);pick(l,"span","",name);c.addEventListener("change",()=>onChange(c.checked?[...current,id]:current.filter(x=>x!==id)))}return fs}
 let warningsMount,mgmtMount,hybridMount;
@@ -52,20 +52,30 @@ function renderConfig(){
  pick(setup,"p","adaptive-desc","Выберите параметры совместно с инженером на архитектурной сессии. На их основе появятся требования к развёртыванию и дополнительные практические сценарии. Если решение пока не принято, оставьте поле пустым и внесите вопрос в паспорт.");
  const grid=pick(setup,"div","adaptive-fields");
  field(grid,"Как будет устроен контур?",[["open","Открытый — есть доступ к registry"],["closed","Закрытый — используем зеркало"]],profile.circuit,v=>apply({...profile,circuit:v}),"Пока не определились");
- const mgmtOptions=C.providers.filter(x=>profile.circuit?R.managementAllowed(profile,x[0],profile.circuit):["open","closed"].some(c=>R.managementAllowed(profile,x[0],c))).map(x=>[x[0],x[0]==="yc"?x[1]+" — экспериментально":x[1]]);
+ const selectable=id=>profile.circuit?R.managementSelectable(profile,id,profile.circuit):["open","closed"].some(c=>R.managementSelectable(profile,id,c));
+ const mgmtOptions=C.providers.filter(x=>selectable(x[0])||x[0]==="yc").map(x=>{
+ const id=x[0],ok=selectable(id),needsApproval=profile.circuit==="closed"&&!R.managementAllowed(profile,id,"closed");
+ return [id,x[1]+(id==="yc"?(!ok?" — КУ в 2.15.0":" — экспериментально, 2.15.0"):"")+(needsApproval&&ok?" — согласовать схему":""),!ok&&profile.management!==id];
+ });
  if(profile.management&&!mgmtOptions.some(x=>x[0]===profile.management))mgmtOptions.push([profile.management,pname(profile.management)+" — требуется согласование"]);
  field(grid,"Где развернём кластер управления?",mgmtOptions,profile.management,v=>apply({...profile,management:v}),"Пока не определились");
  const clientDetails=pick(setup,"details","pilot-clients adaptive-group");clientDetails.open=clientsOpen;
  const cs=pick(clientDetails,"summary","adaptive-summary");pick(cs,"span","","Где будем создавать клиентские кластеры?");pick(cs,"span","adaptive-count",profile.clients.length?String(profile.clients.length)+" выбрано":"Выбрать");
  const clientBody=pick(clientDetails,"div","adaptive-items");
  if(profile.clients.length)pick(clientBody,"p","adaptive-desc",profile.clients.map(pname).join(", "));
- flags(clientBody,"Можно выбрать несколько вариантов",C.providers.filter(x=>R.clientAllowed(profile,x[0])||profile.clients.includes(x[0])).map(x=>[x[0],x[1]+(R.clientAllowed(profile,x[0])?"":" — не предусмотрен для закрытого контура")]),profile.clients,v=>apply({...profile,clients:v}));
+ flags(clientBody,"Можно выбрать несколько вариантов",C.providers.map(x=>[x[0],x[1]]),profile.clients,v=>apply({...profile,clients:v}));
  const extra=pick(setup,"details","pilot-extra adaptive-group");extra.open=extraOpen;
  const es=pick(extra,"summary","adaptive-summary");pick(es,"span","","Уточнить версию, цели и интеграции");pick(es,"span","adaptive-count",profile.version||"");
  const eb=pick(extra,"div","adaptive-items"),eg=pick(eb,"div","adaptive-fields");
  field(eg,"Что хотите проверить?",C.goals,profile.goal,v=>apply({...profile,goal:v}));
- field(eg,"Редакция Штурвала",C.editions,profile.edition,v=>apply({...profile,edition:v}));
- const versions=C.versions.map(v=>[v,v]);if(profile.version&&!C.versions.includes(profile.version))versions.push([profile.version,profile.version+" — ранее сохранённая версия"]);field(eg,"Версия Штурвала",versions,profile.version,v=>apply({...profile,version:v}),"Пока не определились");
+ field(eg,"Редакция Штурвала",C.editions,profile.edition,v=>{
+ const allowed=R.versionsForEdition(v);
+ const version=allowed.length===1?allowed[0]:R.editionVersionAllowed(v,profile.version)?profile.version:"";
+ apply({...profile,edition:v,version});
+ });
+ const versions=R.versionsForEdition(profile.edition).map(v=>[v,v]);
+ if(profile.version&&!versions.some(x=>x[0]===profile.version))versions.push([profile.version,profile.version+(R.editionVersionAllowed(profile.edition,profile.version)?" — ранее сохранённая версия":" — несовместима с редакцией"),!R.editionVersionAllowed(profile.edition,profile.version)]);
+ field(eg,"Версия Штурвала",versions,profile.version,v=>apply({...profile,version:v}),"Пока не определились");
  const autos=profile.clients.filter(x=>x!=="ssh");if(autos.length)flags(eb,"Хотите добавить готовые Worker-узлы к автоматически созданному кластеру?",autos.map(x=>[x,pname(x)]),profile.hybrid,v=>apply({...profile,hybrid:v}));
  flags(eb,"С какими системами хотите проверить интеграцию?",C.integrations,profile.integrations,v=>apply({...profile,integrations:v}));
  warningsMount=pick(setup,"div","adaptive-warnings");warningsMount.setAttribute("aria-live","polite");renderWarnings();
@@ -74,9 +84,9 @@ function renderConfig(){
  setup.append(notice);persist();
 }
 function renderWarnings(){if(!warningsMount)return;warningsMount.replaceChildren();const a=R.warnings(profile);warningsMount.hidden=!selected();if(a.length){pick(warningsMount,"strong","","Что ещё стоит обсудить с инженером");const ul=pick(warningsMount,"ul","");a.forEach(w=>pick(ul,"li","",w))}else pick(warningsMount,"p","adaptive-ok","Всё выбрано. Теперь можно перейти к подготовке инфраструктуры.");refreshFoldCounts()}
-function rows(){let out=R.requirements(profile);if(profile.version&&profile.version!==C.sourceVersion)out=[...out,{id:"m.approve.version."+encodeVersion(profile.version),gate:"management",group:"Кластер управления · согласования",title:"Подтвердить требования и допустимость выбранной конфигурации для версии "+profile.version,owner:"Инженер Штурвала",doc:C.targetQuickStart,optional:false}];if(profile.circuit==="closed")for(const id of profile.clients.filter(x=>["vk","selectel","yc","openstack","vcd"].includes(x)))out.push({id:"c."+id+".approve.closed",gate:"client",group:"Клиентский кластер · "+pname(id),title:"Отдельно согласовать допустимость облачной инфраструктуры при закрытом КУ, сетевую связность и доступ к зеркалу",owner:"Архитектор / ИБ",doc:C.docs+"platform-admin/installation/closed-circuit/requirements/",optional:false});return out}
+function rows(){let out=R.requirements(profile);if(profile.version&&profile.version!==C.sourceVersion)out=[...out,{id:"m.approve.version."+encodeVersion(profile.version),gate:"management",group:"Кластер управления · согласования",title:"Подтвердить требования и допустимость выбранной конфигурации для версии "+profile.version,owner:"Инженер Штурвала",doc:C.targetQuickStart,optional:false}];return out}
 function encodeVersion(v){return Array.from(v).map(c=>c.codePointAt(0).toString(16)).join(".").slice(0,65)}
-function validManagement(){return !!(profile.version&&profile.edition!=="unknown"&&profile.circuit&&profile.management&&R.managementAllowed(profile,profile.management,profile.circuit)&&!(profile.edition==="ce"&&profile.circuit==="closed"))}
+function validManagement(){return !!(profile.version&&profile.edition!=="unknown"&&R.editionVersionAllowed(profile.edition,profile.version)&&profile.circuit&&profile.management&&R.managementSelectable(profile,profile.management,profile.circuit)&&!(profile.edition==="ce"&&profile.circuit==="closed"))}
 function statusFor(r){return marks[r.id]==="done"?"done":r.optional&&marks[r.id]==="na"?"na":"todo"}
 function progressText(items){const p=R.progress(items,marks);return p.done+" / "+p.total+" готово"+(p.na?" · "+p.na+" неприменимо":"")}
 function gateState(gate,items){const p=R.progress(items,marks);return (gate==="management"?validManagement():gate==="client"?!!profile.clients.length&&profile.clients.every(id=>R.clientAllowed(profile,id))&&validManagement():true)&&p.total>0&&p.done===p.total}
