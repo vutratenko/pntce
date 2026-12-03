@@ -7,10 +7,12 @@ if(!main||!hero||!nav||!overview||!sidebar)return;
 const slides=[...main.querySelectorAll('section.stage[id^="stage-"]')],links=[...nav.querySelectorAll(".navlink")];
 if(slides.length!==5||links.length!==5)return;
 const support=document.getElementById("support"),notes=document.getElementById("notes");
-const names=["Подготовка","Архитектурная сессия","Развёртывание","Практика","Итоги"];
+const names=["Знакомство","Архитектурная сессия","Развёртывание","Практика","Итоги"];
 const viewKey="shturval-pilot-view-v1";
 const make=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
-const panels=[hero,...slides,support,notes];
+const orientation=document.getElementById("pilot-intro");if(!orientation)return;
+const sequence=[hero,orientation,...slides];
+const panels=[...sequence,support,notes];
 hero.id="welcome";hero.classList.add("deck-cover");
 main.prepend(hero);main.querySelector(".support-banner")?.remove();
 const overviewMetric=overview.querySelector(".metric");overviewMetric?.querySelector("span")?.remove();overview.replaceChildren(overviewMetric);
@@ -65,16 +67,17 @@ function refresh(){
 }
 function display(id,{focus=true,scroll=true}={}){
  const resolved=resolve(id);if(!resolved)return false;
- const {panel,target}=resolved,old=current,i=indexOf(panel.id),before=indexOf(old);
+ const {panel,target}=resolved,old=current,i=indexOf(panel.id),before=panels.findIndex(p=>p.id===old),after=panels.indexOf(panel);
  current=panel.id;panels.forEach(p=>{p.hidden=p!==panel});document.body.dataset.deckView=current;
  remember(current);
- if(old!==current&&initialized){panel.classList.remove("deck-enter-forward","deck-enter-back");void panel.offsetWidth;panel.classList.add(i>=before?"deck-enter-forward":"deck-enter-back")}
- const aux=i<0&&panel!==hero;
- screenLabel.textContent=i>=0?"Этап "+(i+1)+" из "+slides.length+" · "+names[i]:panel===hero?"Пять этапов — от подготовки до решения":panel===support?"Помощь на протяжении пилота":"Заметки и результаты";
+ if(old!==current&&initialized){panel.classList.remove("deck-enter-forward","deck-enter-back");void panel.offsetWidth;panel.classList.add(after>=before?"deck-enter-forward":"deck-enter-back")}
+ const aux=panel===support||panel===notes;const prologue=panel===hero||panel===orientation;
+ sidebar.hidden=prologue;tools.hidden=prologue;
+ screenLabel.textContent=i>=0?"Этап "+(i+1)+" из "+slides.length+" · "+names[i]:panel===hero?"Ваш пилот Штурвала":panel===orientation?"Вместе на каждом этапе":panel===support?"Помощь на протяжении пилота":"Заметки и результаты";
  position.textContent=i>=0?String(i+1).padStart(2,"0")+" / 05":"";
  controls.hidden=panel===hero;
- prev.textContent=aux?"← К маршруту":i===0?"← В начало":"← Назад";
- next.textContent=i>=0?(i===4?"Заметки и экспорт →":"Далее: "+names[i+1]+" →"):"Вернуться к маршруту →";
+ prev.textContent=aux?"← К маршруту":panel===orientation?"← В начало":"← Назад";
+ next.textContent=panel===orientation?"К первому этапу →":i===0?"Спланируем пилот вместе →":i>=0?(i===4?"Заметки и экспорт →":"Далее: "+names[i+1]+" →"):"Вернуться к маршруту →";
  next.hidden=aux;prev.hidden=false;
  refresh();
  if(target){for(let node=target;node&&node!==panel;node=node.parentElement){if(node.tagName==="DETAILS")node.open=true}if(scroll)requestAnimationFrame(()=>{target.scrollIntoView({block:"start",behavior:"auto"});const dest=target.tagName==="DETAILS"?target.querySelector("summary"):target;dest?.focus({preventScroll:true})})}
@@ -86,14 +89,14 @@ function navigate(id,{replace=false,focus=true,scroll=true}={}){
  const hash="#"+id;if(location.hash!==hash){if(replace)history.replaceState(null,"",hash);else history.pushState(null,"",hash)}
  return display(id,{focus,scroll});
 }
-prev.addEventListener("click",()=>{const i=indexOf(current);navigate(i<0?lastStage:i===0?"welcome":slides[i-1].id)});
-next.addEventListener("click",()=>{const i=indexOf(current);navigate(i===4?"notes":i>=0?slides[i+1].id:lastStage)});
+prev.addEventListener("click",()=>{const n=sequence.findIndex(p=>p.id===current);navigate(n>0?sequence[n-1].id:lastStage)});
+next.addEventListener("click",()=>{const n=sequence.findIndex(p=>p.id===current);navigate(n===sequence.length-1?"notes":n>=0?sequence[n+1].id:lastStage)});
 document.addEventListener("click",e=>{if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute("href").slice(1);if(resolve(id)){e.preventDefault();navigate(id)}});
 window.addEventListener("popstate",()=>display(location.hash.slice(1)||"welcome"));window.addEventListener("hashchange",()=>{const id=location.hash.slice(1)||"welcome";if(resolve(id))display(id)});
-document.addEventListener("keydown",e=>{if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest("input,textarea,select,button,a,summary,[contenteditable]"))return;const i=indexOf(current);if(i<0)return;if(e.key==="ArrowRight"&&i<4){e.preventDefault();navigate(slides[i+1].id)}if(e.key==="ArrowLeft"&&i>0){e.preventDefault();navigate(slides[i-1].id)}});
+document.addEventListener("keydown",e=>{if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest("input,textarea,select,button,a,summary,[contenteditable]"))return;const n=sequence.findIndex(p=>p.id===current);if(n<0)return;if(e.key==="ArrowRight"&&n<sequence.length-1){e.preventDefault();navigate(sequence[n+1].id)}if(e.key==="ArrowLeft"&&n>0){e.preventDefault();navigate(sequence[n-1].id)}});
 window.PilotDeck={navigate,refresh};
 let initial=location.hash.slice(1);if(!resolve(initial))initial="";
-if(!initial){try{const saved=localStorage.getItem(viewKey);if(indexOf(saved)>=0)initial=saved}catch(e){}}
+try{const saved=localStorage.getItem(viewKey);if(indexOf(saved)>=0){lastStage=saved;if(!initial)initial=saved}}catch(e){}
 if(!initial)initial="welcome";
 document.body.classList.add("deck-ready");
 navigate(initial,{replace:true,focus:false,scroll:false});
