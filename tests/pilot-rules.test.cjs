@@ -8,12 +8,12 @@ const run=function testRules(R){
   const p=make({circuit,management:m[0],clients:[c[0]],edition:"ee",version});
   const a=R.requirements(p);
   assert(new Set(a.map(x=>x.id)).size===a.length,"duplicate IDs");
-  assert(has(a,"m."+m[0]+".template")===(m[0]!=="ssh"),"management template");
-  assert(has(a,"c."+c[0]+".template")===(c[0]!=="ssh"),"client template");
+  assert(has(a,"m."+m[0]+".template")===(m[2]!=="ssh"),"management template");
+  assert(has(a,"c."+c[0]+".template")===(c[2]!=="ssh"),"client template");
   assert(has(a,"m.closed.mirror")===(circuit==="closed"),"mirror");
   assert(has(a,"c."+c[0]+".vip-pool")===c[4],"VIP pool");
   assert(R.warnings(p).some(x=>x.includes("способ установки КУ")||x.includes("согласовать с инженером схему установки"))===!R.managementAllowed(p,m[0],circuit),"management compatibility");
-  assert(R.scenarios(p).some(x=>x.id==="s."+c[0]+".delete")===(c[0]!=="ssh"),"automatic VM deletion scenario");
+  assert(R.scenarios(p).some(x=>x.id==="s."+c[0]+".delete")===(c[2]!=="ssh"),"automatic VM deletion scenario");
   cases++;
  }
  const p=make({circuit:"closed",management:"ssh",clients:["zvirt","ssh","zvirt","invalid"],hybrid:["zvirt","ssh","invalid"],integrations:["ldap","csi"],goal:"production",edition:"ce",version:"2.15.0"});
@@ -43,6 +43,18 @@ const run=function testRules(R){
  assert(has(R.requirements(isolated),"m.yc.isolated.api")&&has(R.requirements(isolated),"c.yc.isolated.api")&&has(R.requirements(isolated),"c.openstack.isolated.api"),"isolated cloud checks");
  const legacy=make({version:"2.14.1",circuit:"open",management:"ssh",clients:["ssh"]});assert(!has(R.requirements(legacy),"m.v215.sizing")&&R.warnings(legacy).some(x=>x.includes("Базовый чек-лист")),"older release scope");
  assert(has(R.requirements(make({...p,integrations:["oidc"]})),"i.oidc.endpoint"),"OIDC");
+ for(const version of R.catalog.versions)for(const circuit of ["open","closed"]){
+ const cloud=make({version,edition:"ee",circuit,management:"ssh-cloud",clients:["ssh-cloud","yc"],hybrid:["ssh-cloud","yc"]});
+ assert(R.managementAllowed(cloud,"ssh-cloud",circuit)&&R.managementSelectable(cloud,"ssh-cloud",circuit)&&R.clientAllowed(cloud,"ssh-cloud"),"manual cloud nodes both circuits");
+ const checks=R.requirements(cloud);
+ for(const prefix of ["m.ssh-cloud","c.ssh-cloud"]){
+ for(const suffix of ["hosts","ssh","cloud-vms","cloud-ssh","cloud-network","cloud-lb","cloud-registry"])assert(has(checks,prefix+"."+suffix),"manual cloud readiness "+prefix+"."+suffix);
+ for(const suffix of ["template","api","capacity","isolated.api"])assert(!has(checks,prefix+"."+suffix),"no automatic provisioning "+prefix+"."+suffix);
+ }
+ assert(cloud.hybrid.length===1&&cloud.hybrid[0]==="yc","ready nodes not a hybrid base");
+ assert(R.scenarios(cloud).some(x=>x.id==="s.ssh-cloud.vm-lifecycle")&&!R.scenarios(cloud).some(x=>x.id==="s.ssh-cloud.delete"),"manual lifecycle");
+ assert(has(checks,"m.closed.mirror")===(circuit==="closed"),"manual cloud mirror");
+ }
  return cases
 };
 test('provider, circuit, hybrid, integration and progress rules',()=>run(R));
