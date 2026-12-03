@@ -58,7 +58,7 @@ const run=function testRules(R){
  for(const circuit of ["open","closed"])for(const management of R.catalog.providers)for(const client of R.catalog.providers){
  const p=make({version:"2.11.0",edition:"fstec",circuit,management:management[0],clients:[client[0]],integrations:["gitops","csi"]});
  const a=R.requirements(p),s=R.scenarios(p);
- assert(R.managementSelectable(p,management[0],circuit)===(management[2]==="ssh"),"certified management");
+ assert(p.circuit==="closed"&&R.managementSelectable(p,management[0],p.circuit)===(management[2]==="ssh")&&!R.managementSelectable(p,management[0],"open"),"certified management / closed circuit");
  assert(R.clientAllowed(p,client[0])===(client[2]==="ssh"),"certified client");
  assert(!R.integrationAllowed(p,"gitops")&&!a.some(x=>x.id.startsWith("i.gitops"))&&!s.some(x=>x.id==="s.gitops"),"no Argo CD");
  assert(has(a,"m.fstec.os")&&a.find(x=>x.id==="m.fstec.os").title.includes("1.7")&&a.find(x=>x.id==="m.fstec.os").title.includes("7.3"),"certified OS");
@@ -74,13 +74,19 @@ const run=function testRules(R){
  const p=R.changeNeeds(make({edition:"unknown"}),{needFstec:fstec,needML:ml});
  assert(p.needFstec===fstec&&p.needML===ml,"persist needs");
  if(fstec==="yes"&&ml==="yes")assert(R.needsConflict(p)&&p.edition==="unknown"&&R.requirements(p).length===0&&R.scenarios(p).length===0,"conflict blocks plan");
- else if(fstec==="yes")assert(p.edition==="fstec"&&p.version==="2.11.0","automatic certified");
+ else if(fstec==="yes")assert(p.edition==="fstec"&&p.version==="2.11.0"&&p.circuit==="closed","automatic certified");
  else if(ml==="yes")assert(p.edition==="ml","automatic ML");
  else if(fstec==="no"&&ml==="no")assert(p.edition==="ee"&&R.editionsForNeeds(p).includes("ce"),"standard edition");
  cases++;
  }
  const migrated=R.changeNeeds(make({edition:"ee",version:"2.15.0",management:"vsphere",clients:["ssh-cloud","yc"],integrations:["gitops","csi"]}),{needFstec:"yes"});
  assert(migrated.edition==="fstec"&&migrated.version==="2.11.0"&&!migrated.management&&migrated.clients.join(",")==="ssh-cloud"&&migrated.integrations.join(",")==="csi","dependent selections");
+ const cert=R.changeNeeds(make({edition:"ee",version:"2.15.0",circuit:"open",management:"ssh",clients:["ssh-cloud"]}),{needFstec:"yes"});
+ assert(cert.circuit==="closed"&&cert.management==="ssh"&&cert.clients[0]==="ssh-cloud","switch to certified closed contour");
+ assert(has(R.requirements(cert),"m.closed.mirror")&&!has(R.requirements(cert),"m.open.registry"),"closed requirements only");
+ const imported=make({edition:"fstec",version:"2.11.0",circuit:"open"});assert(imported.circuit==="closed","migrate existing certified open profile");
+ assert(!R.circuitAllowed("fstec","open")&&R.circuitAllowed("fstec","closed")&&R.circuitAllowed("ee","open")&&R.circuitAllowed("ml","closed"),"edition contour matrix");
+ assert(!R.requirements({...cert,circuit:"open"}).length&&!R.scenarios({...cert,circuit:"open"}).length,"invalid direct profile blocked");
  const invalid=make({edition:"ee",version:"2.15.0",needFstec:"yes"});
  assert(!R.editionMatchesNeeds(invalid)&&!R.requirements(invalid).length,"invalid imported recommendation");
  return cases
