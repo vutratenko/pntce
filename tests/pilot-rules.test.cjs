@@ -55,6 +55,21 @@ const run=function testRules(R){
  assert(R.scenarios(cloud).some(x=>x.id==="s.ssh-cloud.vm-lifecycle")&&!R.scenarios(cloud).some(x=>x.id==="s.ssh-cloud.delete"),"manual lifecycle");
  assert(has(checks,"m.closed.mirror")===(circuit==="closed"),"manual cloud mirror");
  }
+ for(const circuit of ["open","closed"])for(const management of R.catalog.providers)for(const client of R.catalog.providers){
+ const p=make({version:"2.11.0",edition:"fstec",circuit,management:management[0],clients:[client[0]],integrations:["gitops","csi"]});
+ const a=R.requirements(p),s=R.scenarios(p);
+ assert(R.managementSelectable(p,management[0],circuit)===(management[2]==="ssh"),"certified management");
+ assert(R.clientAllowed(p,client[0])===(client[2]==="ssh"),"certified client");
+ assert(!R.integrationAllowed(p,"gitops")&&!a.some(x=>x.id.startsWith("i.gitops"))&&!s.some(x=>x.id==="s.gitops"),"no Argo CD");
+ assert(has(a,"m.fstec.os")&&a.find(x=>x.id==="m.fstec.os").title.includes("1.7")&&a.find(x=>x.id==="m.fstec.os").title.includes("7.3"),"certified OS");
+ assert(has(a,"c.fstec.os")===(client[2]==="ssh"),"client OS");
+ assert(!a.some(x=>x.id.startsWith("m.v215")||x.id.startsWith("c.v215")),"no 2.15 checks");
+ assert(!has(a,"m."+management[0]+".template")&&!has(a,"c."+client[0]+".template"),"no native provider requirements");
+ assert(!s.some(x=>x.id==="s."+client[0]+".delete"),"no automated VM delete");
+ cases++;
+ }
+ const regular=make({edition:"ee",version:"2.15.0",management:"vsphere",clients:["vsphere"],integrations:["gitops"]});
+ assert(R.integrationAllowed(regular,"gitops")&&R.scenarios(regular).some(x=>x.id==="s.gitops"),"non-certified GitOps unchanged");
  return cases
 };
 test('provider, circuit, hybrid, integration and progress rules',()=>run(R));
