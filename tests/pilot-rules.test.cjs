@@ -73,8 +73,7 @@ const run=function testRules(R){
  for(const fstec of ["","yes","no"])for(const ml of ["","yes","no"]){
  const p=R.changeNeeds(make({edition:"unknown"}),{needFstec:fstec,needML:ml});
  assert(p.needFstec===fstec&&p.needML===ml,"persist needs");
- if(fstec==="yes"&&ml==="yes")assert(R.needsConflict(p)&&p.edition==="unknown"&&R.requirements(p).length===0&&R.scenarios(p).length===0,"conflict blocks plan");
- else if(fstec==="yes")assert(p.edition==="fstec"&&p.version==="2.11.0"&&p.circuit==="closed","automatic certified");
+ if(fstec==="yes")assert(p.edition==="fstec"&&p.version==="2.11.0"&&p.circuit==="closed","automatic certified");
  else if(ml==="yes")assert(p.edition==="ml","automatic ML");
  else if(fstec==="no"&&ml==="no")assert(p.edition==="ee"&&R.editionsForNeeds(p).includes("ce"),"standard edition");
  cases++;
@@ -87,6 +86,20 @@ const run=function testRules(R){
  const imported=make({edition:"fstec",version:"2.11.0",circuit:"open"});assert(imported.circuit==="closed","migrate existing certified open profile");
  assert(!R.circuitAllowed("fstec","open")&&R.circuitAllowed("fstec","closed")&&R.circuitAllowed("ee","open")&&R.circuitAllowed("ml","closed"),"edition contour matrix");
  assert(!R.requirements({...cert,circuit:"open"}).length&&!R.scenarios({...cert,circuit:"open"}).length,"invalid direct profile blocked");
+ for(const order of [["needFstec","needML"],["needML","needFstec"]]){
+ let p=make({edition:"ee",version:"2.15.0",circuit:"open",management:"ssh",clients:["ssh-cloud"],integrations:["gitops"]});
+ for(const key of order)p=R.changeNeeds(p,{[key]:"yes"});
+ assert(R.certifiedML(p)&&R.editionMatchesNeeds(p)&&p.version==="2.11.0"&&p.circuit==="closed","certified ML both answer orders");
+ assert(p.management==="ssh"&&p.clients[0]==="ssh-cloud"&&!p.integrations.includes("gitops"),"certified restrictions preserved");
+ const a=R.requirements(p);
+ for(const id of ["m.fstec.ml.architecture","m.fstec.ml.attestation","c.fstec.ml.gpu","c.fstec.ml.offline"])assert(a.some(x=>x.id===id&&!x.optional),"mandatory "+id);
+ assert(R.scenarios(p).some(x=>x.id==="s.fstec.ml"),"ML scenario");
+ const noML=R.changeNeeds(p,{needML:"no"});
+ assert(noML.edition==="fstec"&&!R.requirements(noML).some(x=>x.id.includes(".fstec.ml.")),"disable ML needs");
+ cases++;
+ }
+ const oldConflict=make({edition:"unknown",needFstec:"yes",needML:"yes",management:"vsphere",clients:["ssh"]});
+ assert(oldConflict.edition==="fstec"&&oldConflict.version==="2.11.0"&&oldConflict.circuit==="closed"&&!oldConflict.management,"migrate previous conflicting profile");
  const invalid=make({edition:"ee",version:"2.15.0",needFstec:"yes"});
  assert(!R.editionMatchesNeeds(invalid)&&!R.requirements(invalid).length,"invalid imported recommendation");
  return cases
