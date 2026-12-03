@@ -4,15 +4,15 @@ const run=function testRules(R){
  const assert=(test,msg)=>{if(!test)throw Error(msg)};
  const make=p=>R.normalize(p),has=(rows,id)=>rows.some(x=>x.id===id);
  let cases=0;
- for(const circuit of ["open","closed"])for(const m of R.catalog.providers)for(const c of R.catalog.providers){
-  const p=make({circuit,management:m[0],clients:[c[0]],edition:"ee",version:"2.14.1"});
+ for(const version of R.catalog.versions)for(const circuit of ["open","closed"])for(const m of R.catalog.providers)for(const c of R.catalog.providers){
+  const p=make({circuit,management:m[0],clients:[c[0]],edition:"ee",version});
   const a=R.requirements(p);
   assert(new Set(a.map(x=>x.id)).size===a.length,"duplicate IDs");
   assert(has(a,"m."+m[0]+".template")===(m[0]!=="ssh"),"management template");
   assert(has(a,"c."+c[0]+".template")===(c[0]!=="ssh"),"client template");
   assert(has(a,"m.closed.mirror")===(circuit==="closed"),"mirror");
   assert(has(a,"c."+c[0]+".vip-pool")===c[4],"VIP pool");
-  assert(R.warnings(p).some(x=>x.includes("способ установки КУ"))===!m[3].includes(circuit),"management compatibility");
+  assert(R.warnings(p).some(x=>x.includes("способ установки КУ"))===!R.managementAllowed(p,m[0],circuit),"management compatibility");
   assert(R.scenarios(p).some(x=>x.id==="s."+c[0]+".delete")===(c[0]!=="ssh"),"automatic VM deletion scenario");
   cases++;
  }
@@ -20,7 +20,7 @@ const run=function testRules(R){
  const a=R.requirements(p);
  assert(p.clients.length===2&&p.hybrid.length===1,"normalize profile");
  assert(has(a,"c.zvirt.hybrid.hosts")&&has(a,"m.prod.ha"),"hybrid and production");
- assert(R.warnings(p).some(x=>x.includes("Закрытая установка"))&&R.warnings(p).some(x=>x.includes("2.14.1")),"edition/version warning");
+ assert(R.warnings(p).some(x=>x.includes("Закрытая установка"))&&!R.warnings(p).some(x=>x.includes("Базовый чек-лист")),"edition/version warning");
  assert(has(a,"i.ldap.directory")&&has(a,"i.csi.storage"),"integrations");
  const rows=[{id:"required",optional:false},{id:"optional",optional:true},{id:"done",optional:true}];const v=R.progress(rows,{required:"na",optional:"na",done:"done"});assert(v.total===2&&v.done===1&&v.na===1,"N/A must not bypass mandatory checks");
  assert(R.normalize(null).clients.length===0,"invalid input");
@@ -28,7 +28,13 @@ const run=function testRules(R){
  assert(R.normalize({version:"2.15.0-custom"}).version==="2.15.0-custom","legacy version retained");
  assert(has(a,"m.common.license-ready")&&has(a,"m.common.installer-runtime")&&has(a,"m.closed.mirror-preflight")&&has(a,"c.common.topology"),"additional readiness checks");
  assert(R.scenarios(p).some(x=>x.id==="s.quickstart.health"),"health scenario");
- assert(R.warnings(p).some(x=>x.includes("ещё не сверены")),"2.15 verification warning");
+ assert(R.catalog.sourceVersion==="2.15.0","reference version");
+ assert(has(a,"m.v215.sizing")&&has(a,"m.v215.closed.mirror-size")&&has(a,"c.v215.version"),"2.15 requirements");
+ assert(a.every(x=>x.doc.startsWith(R.catalog.docs)),"versioned documentation");
+ assert(R.managementAllowed(make({version:"2.15.0"}),"yc","open")&&!R.managementAllowed(make({version:"2.14.1"}),"yc","open")&&!R.managementAllowed(p,"yc","closed"),"experimental Yandex Cloud");
+ assert(!R.clientAllowed(p,"vk")&&R.clientAllowed(p,"ssh"),"closed client providers");
+ const legacy=make({version:"2.14.1",circuit:"open",management:"ssh",clients:["ssh"]});assert(!has(R.requirements(legacy),"m.v215.sizing")&&R.warnings(legacy).some(x=>x.includes("Базовый чек-лист")),"older release scope");
+ assert(has(R.requirements(make({...p,integrations:["oidc"]})),"i.oidc.endpoint"),"OIDC");
  return cases
 };
 test('provider, circuit, hybrid, integration and progress rules',()=>run(R));

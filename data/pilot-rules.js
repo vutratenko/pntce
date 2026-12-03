@@ -1,11 +1,20 @@
-/* Public reference requirements: installer workbook 2.14.1 and official documentation. No customer data. */
+/* Public reference requirements: Shturval 2.15 documentation; older releases require separate validation. */
 (function(root){
 const catalog={
-  "sourceVersion": "2.14.1",
+  "sourceVersion": "2.15.0",
   "targetVersion": "2.15.0",
-  "versions": ["2.15.0","2.14.1","2.14.0","2.13.1","2.13.0","2.12.1","2.12.0","2.11.0"],
+  "versions": [
+    "2.15.0",
+    "2.14.1",
+    "2.14.0",
+    "2.13.1",
+    "2.13.0",
+    "2.12.1",
+    "2.12.0",
+    "2.11.0"
+  ],
   "targetQuickStart": "https://docs.shturval.tech/2.15/ru/platform-admin/quick-start/",
-  "docs": "https://docs.shturval.tech/ru2/",
+  "docs": "https://docs.shturval.tech/2.15/ru/",
   "providers": [
     [
       "ssh",
@@ -122,7 +131,9 @@ const catalog={
       "yc",
       "Yandex Cloud",
       "yc",
-      [],
+      [
+        "open"
+      ],
       false
     ]
   ],
@@ -186,6 +197,10 @@ const catalog={
     [
       "gpu",
       "GPU / ML"
+    ],
+    [
+      "oidc",
+      "OIDC / Keycloak / Blitz"
     ]
   ],
   "common": [
@@ -271,7 +286,7 @@ const catalog={
     "open": [
       [
         "registry",
-        "Проверить доступ к r.shturval.tech и необходимым репозиториям с установщика и узлов",
+        "Проверить прямой исходящий HTTPS-доступ (TCP 443) к r.shturval.tech с машины shtil и узлов; согласовать репозитории ОС",
         "Сеть / Linux",
         "installation/open-circuit/requirements/",
         ""
@@ -289,14 +304,14 @@ const catalog={
         "bundle",
         "Получить бандл соответствующей версии, подготовить зеркало штатным способом",
         "Linux",
-        "installation/closed-circuit/preparation/",
+        "installation/closed-circuit/",
         ""
       ],
       [
         "mirror-access",
         "Проверить DNS, HTTPS и доверие к зеркалу с машины shtil и узлов",
         "Сеть / ИБ",
-        "installation/closed-circuit/preparation/",
+        "installation/closed-circuit/requirements",
         ""
       ]
     ]
@@ -510,30 +525,76 @@ const catalog={
         "Проверить наличие GPU, совместимость драйверов и редакции, способ предоставления GPU",
         "ML / инфраструктура"
       ]
+    ],
+    "oidc": [
+      [
+        "endpoint",
+        "Согласовать OIDC-провайдера, параметры клиента, доступность и доверие TLS для shturval-auth; подготовить тестовые учётные записи",
+        "Служба каталогов / ИБ",
+        "quick-start/"
+      ],
+      [
+        "mapping",
+        "Проверить назначение прав и согласовать резервный доступ",
+        "Администратор Штурвала / ИБ",
+        "quick-start/"
+      ]
     ]
   }
 };
 const makeRules=function makeRules(C){
  const provider=id=>C.providers.find(p=>p[0]===id);
+ const managementAllowed=(p,id,circuit)=>!!provider(id)?.[3].includes(circuit)&&(id!=="yc"||p.version===C.sourceVersion);
+ const closedRestricted=id=>["vk","selectel","yc","openstack","vcd"].includes(id);
+ const clientAllowed=(p,id)=>p.circuit!=="closed"||!closedRestricted(id);
+ const reqPath=p=>"installation/"+(p.circuit==="closed"?"closed":"open")+"-circuit/requirements";
  const defaultProfile=()=>({goal:"functional",edition:"unknown",version:"",circuit:"",management:"",clients:[],hybrid:[],integrations:[]});
  const uniq=(a,allowed)=>Array.isArray(a)?[...new Set(a.filter(x=>allowed.includes(x)))]:[];
  function normalize(raw={}){if(!raw||typeof raw!=="object")raw={};const p=defaultProfile();for(const [k,allowed] of [["goal",C.goals.map(x=>x[0])],["edition",C.editions.map(x=>x[0])],["circuit",["open","closed"]]])if(allowed.includes(raw[k]))p[k]=raw[k];p.version=typeof raw.version==="string"?raw.version.trim().slice(0,40):"";p.management=provider(raw.management)?raw.management:"";p.clients=uniq(raw.clients,C.providers.map(x=>x[0]));p.hybrid=uniq(raw.hybrid,p.clients.filter(x=>x!=="ssh"));p.integrations=uniq(raw.integrations,C.integrations.map(x=>x[0]));return p}
- function warnings(p){const a=[];if(!p.version)a.push("Уточните версию поставки.");else if(p.version!==C.sourceVersion)a.push(p.version===C.targetVersion?"Требования 2.15.0 ещё не сверены с документацией этой версии. Ниже — базовый чек-лист 2.14.1; подтвердите отличия с инженером.":"Базовый чек-лист составлен для 2.14.1. Подтвердите требования и совместимость выбранной версии с инженером.");if(p.edition==="unknown")a.push("Уточните редакцию и лицензию.");if(!p.circuit)a.push("Выберите контур установки.");if(!p.management)a.push("Выберите провайдер кластера управления.");else if(p.circuit&&!provider(p.management)[3].includes(p.circuit))a.push("Выбранный способ установки КУ не описан для данного контура. Измените конфигурацию или согласуйте её с инженером.");if(p.edition==="ce"&&p.circuit==="closed")a.push("Закрытая установка описана для Enterprise. Согласуйте редакцию.");if(!p.clients.length)a.push("Выберите хотя бы один провайдер клиентских кластеров.");if(p.circuit==="closed"&&p.clients.some(x=>["vk","selectel","yc","openstack","vcd"].includes(x)))a.push("Клиентская инфраструктура в облаке при закрытом КУ: отдельно подтвердите сетевую связность, доступ к зеркалу и допустимость архитектуры.");return a}
- function requirements(p){const rows=[];const add=(gate,group,prefix,arr,doc,optional=false)=>arr.forEach(([id,title,owner,path,flag])=>rows.push({id:prefix+"."+id,gate,group,title,owner,doc:C.docs+"platform-admin/"+(path||doc||"providers/"),optional:optional||flag==="optional"}));const manage="Кластер управления";add("management",manage+" · общие требования","m.common",C.common);
+ function warnings(p){const a=[];if(!p.version)a.push("Уточните версию поставки.");else if(p.version!==C.sourceVersion)a.push("Базовый чек-лист актуализирован для 2.15.0. Для выбранной версии подтвердите отличия по её документации с инженером.");if(p.edition==="unknown")a.push("Уточните редакцию и лицензию.");if(!p.circuit)a.push("Выберите контур установки.");if(!p.management)a.push("Выберите провайдер кластера управления.");else if(p.circuit&&!managementAllowed(p,p.management,p.circuit))a.push("Выбранный способ установки КУ не описан для данного контура. Измените конфигурацию или согласуйте её с инженером.");if(p.management==="yc"&&p.version===C.sourceVersion&&p.circuit==="open")a.push("Установка КУ в Yandex Cloud — экспериментальный режим 2.15.0; согласуйте применение с инженером.");if(p.edition==="ce"&&p.circuit==="closed")a.push("Закрытая установка описана для Enterprise. Согласуйте редакцию.");if(!p.clients.length)a.push("Выберите хотя бы один провайдер клиентских кластеров.");if(p.circuit==="closed"&&p.clients.some(closedRestricted))a.push("Закрытый контур 2.15 не предусматривает публичные облака и провайдеры, которым нужен интернет. Измените конфигурацию или подтвердите отдельный сценарий с инженером.");return a}
+ function requirements(p){const rows=[];
+ const resolvePath=path=>path==="installation/"?reqPath(p):path==="cluster-deployment/requirements/"?"cluster-deployment/first-cluster":path==="providers/"?"providers/overview/":path.endsWith("/preparation/")?path.replace("preparation/",""):path;const add=(gate,group,prefix,arr,doc,optional=false)=>arr.forEach(([id,title,owner,path,flag])=>rows.push({id:prefix+"."+id,gate,group,title,owner,doc:C.docs+"platform-admin/"+resolvePath(path||doc||"quick-start/"),optional:optional||flag==="optional"}));const manage="Кластер управления";add("management",manage+" · общие требования","m.common",C.common);
+ const req=reqPath(p);
+ if(p.version===C.sourceVersion||!p.version){
+ add("management",manage+" · ресурсы и ОС (2.15)","m.v215",[
+ ["sizing",p.goal==="production"?"Подготовить отказоустойчивый КУ: 3 CP (на узел 4 vCPU, 16 GiB RAM, 100 GiB диск) и 3 Worker (8 vCPU, 32 GiB RAM, 300 GiB диск); 600 IOPS на узел; нагрузки планировать отдельно":"Выбрать топологию КУ: тестовая 1 CP (6 vCPU, 8 GiB RAM, 80 GiB диск) или рекомендуемая 1 CP + 3 Worker (CP 4/16/100, Worker 8/32/300: vCPU/GiB/GiB); 600 IOPS на узел. При 1 CP без Worker отсутствуют мониторинг, логирование и бэкапы; до 5 клиентских кластеров","Архитектор / инфраструктура",req],
+ ["worker-min","Для КУ без пользовательских нагрузок допускаются Worker от 16 GiB RAM и 100 GiB диска; 32/300 — запас под эксплуатационные сервисы. Ресурсы приложений учесть отдельно","Инфраструктура",req,"optional"],
+ ["shtil","На Linux-машине shtil зарезервировать 2 vCPU, 3 GiB RAM, 3 GiB диска; "+(p.circuit==="closed"?"Docker из бандла":"Docker или Podman для открытого контура"),"Linux",req],
+ ["kernel","На узлах использовать одинаковую версию ядра из поддерживаемой матрицы. Для 2.15.0 исключить Astra Linux SE 1.8.1 и РОСА Хром с ядром 6.6; ОСнова Onyx не подходит для КУ (в клиентских кластерах нет PV)","Linux",req],
+ ["packages","Проверить OpenSSH, apt/yum, sudo, iptables, gnupg; согласовать SELinux permissive/disabled, домашний каталог установщика и отключение недоступных репозиториев","Linux / ИБ",req],
+ ["local-storage","Если нужен RawFile Provisioner, проверить ext4, btrfs или xfs; ZFS не поддерживается","Хранилища",req,"optional"]
+ ]);
+ add("management",manage+" · сеть (2.15)","m.v215",[
+ ["dns","Подготовить уникальные имена узлов (FQDN до 63 символов), A-записи узлов и api.<кластер>.<домен>, wildcard *.<кластер>.<домен>; проверить резолвинг","Сеть / DNS",req],
+ ["vip","Обеспечить постоянные IP узлов и единую подсеть/L2 для Control Plane. Для внутренних балансировщиков выделить свободные VIP KubeAPI и Ingress; для внешних отдельные VIP не требуются","Сеть",req],
+ ["ports","Сверить направления по матрице выбранной схемы: KubeAPI TCP 6443, etcd TCP 2379–2380, Cilium TCP 4240 / UDP 6081, SSH TCP 22, HTTP(S) TCP 80/443, плюс порты интеграций и другие связи из матрицы","Сеть / ИБ",req]
+ ]);
+ if(p.circuit==="closed")add("management",manage+" · закрытый контур","m.v215.closed",[
+ ["mirror-size","Зеркало: минимум 2 vCPU, 4 GiB RAM, 150 GiB диск; рекомендуемо 4/16/300; 300 IOPS. Использовать Linux и Docker из бандла, проверить свободные порты HTTP/HTTPS","Linux",req],
+ ["mirror-cert","При импорте сертификата зеркала проверить PEM-цепочку и SAN с FQDN зеркала; доверие CA в Docker на машине shtil настроить до первого pull","Linux / ИБ",req]
+ ]);
+ if(p.management==="yc")add("management",manage+" · Yandex Cloud","m.v215.yc",[["experimental","Согласовать экспериментальную установку КУ в открытом контуре, подготовить внешние балансировщики для API и HTTP(S)","Архитектор / облако","providers/yandex-cloud/"]]);
+ if(p.management&&["openstack","vk","selectel"].includes(p.management))add("management",manage+" · облачная сеть","m.v215.cloud",[["external-lb","Подготовить внешний балансировщик: внутренний VIP у OpenStack не поддерживается","Облако / сеть",req]]);
+ if(p.management==="ssh")add("management",manage+" · балансировка","m.v215.ssh",[["external-lb","При использовании внешнего LB для KubeAPI настроить его до установки (L4 TCP и привязка по IP источника); для 1 CP и внутренних VIP проверить порядок адресов: CP, API VIP, Ingress VIP","Сеть",req]]);
+ }
+
  add("management",manage+" · общие требования","m.common",[["license-ready","Подготовить лицензию выбранной редакции для установки, не записывая ключ в памятку","Координатор","quick-start/"],["installer-runtime","Сверить ресурсы отдельной машины shtil, поддерживаемую ОС и наличие Docker или Podman","Linux",p.circuit==="closed"?"installation/closed-circuit/preparation/":"installation/open-circuit/preparation/"]]);
  if(p.goal==="production")add("management",manage+" · промышленная архитектура","m.prod",[["ha","Согласовать отказоустойчивую топологию, проверку обновлений и резерв ресурсов","Архитектор"],["load","Согласовать репрезентативную нагрузку, мониторинг и критерии испытаний","Архитектор"]],"installation/");
  if(p.circuit)add("management",manage+" · "+(p.circuit==="closed"?"закрытый контур":"открытый контур"),"m."+p.circuit,C.circuit[p.circuit]);
  if(p.circuit==="closed")add("management",manage+" · закрытый контур","m.closed",[["mirror-preflight","Сверить системные настройки хоста зеркала и доступность нужных портов; проверить доверие к сертификату зеркала на машине shtil","Linux / сеть","installation/closed-circuit/preparation/"]]);
  function infra(gate,role,id){const pr=provider(id);if(!pr)return;const [,name,family,,pool]=pr,f=C.families[family],key=(gate==="management"?"m":"c")+"."+id,group=role+" · "+name;add(gate,group,key,f.rows,f.path);if(family!=="ssh")add(gate,group,key,[["api","Проверить сетевой доступ к API и доверие TLS; согласовать сервисную учётную запись и минимальные права","Инфраструктура / ИБ",f.path],["template","Подготовить совместимый образ / шаблон ВМ через stc, проверить DHCP и требования cloud-init","Инфраструктура / Linux","providers/template/"],["capacity","Проверить ресурсный резерв для создания и масштабирования ВМ","Инфраструктура",f.path]]);
- if(gate==="client"){add(gate,group,key,[["enable","Включить сервис выбранного провайдера и проверить его готовность","Администратор Штурвала","providers/overview/"],["instance","Создать экземпляр провайдера и проверить подключение; "+(family==="ssh"?"добавить подготовленные хосты":"сопоставить шаблон с версией Kubernetes"),"Администратор Штурвала","providers/overview/"]]);if(pool)add(gate,group,key,[["vip-pool","Согласовать пул VIP KubeAPI / Ingress, если выбранный способ балансировки его использует","Сеть","providers/overview/","optional"]]);else add(gate,group,key,[["cloud-lb","Согласовать способ выделения адресов KubeAPI / Ingress средствами провайдера или внешней балансировки","Сеть","cluster-deployment/first-cluster"]])}}
+ if((p.version===C.sourceVersion||!p.version)&&family!=="ssh")add(gate,group,key,[["template-cgroup-215","Подготовить шаблон с cgroup v2 и соответствующей версией Kubernetes; registry должен совпадать с используемым при установке","Linux / инфраструктура","providers/template/"]]);
+ if(p.version===C.sourceVersion||!p.version){if(id==="yc")add(gate,group,key,[["cloud-init-215","При подготовке образа через stc сохранить cloud-init (--keep-cloud-init)","Облако / Linux","providers/template/"]]);if(family==="ovirt"||family==="vsphere")add(gate,group,key,[["hypervisor-215",family==="ovirt"?"Проверить версию oVirt / аналогов (от 4.4)":"Проверить версию гипервизора (vSphere от 6.7 Update 3)","Виртуализация",reqPath(p)]]);if(family==="ssh")add(gate,group,key,[["host-ready-215","Проверить готовность хостов Shturval v2 и версию платформы; для готовых узлов — x86, SSH и sudo","Linux / инфраструктура","providers/shturvalv2/"]]);}
+ if(gate==="client"){add(gate,group,key,[["enable","Включить сервис выбранного провайдера и проверить его готовность","Администратор Штурвала","providers/overview/"],["instance","Создать экземпляр провайдера и проверить подключение; "+(family==="ssh"?"добавить подготовленные хосты":"сопоставить шаблон с версией Kubernetes"),"Администратор Штурвала","providers/overview/"]]);if(pool)add(gate,group,key,[["vip-pool","Если используются VIP из пула: создать пул, оставить минимум два свободных адреса и привязать пул к экземпляру провайдера","Сеть","providers/overview/","optional"]]);else add(gate,group,key,[["cloud-lb","Согласовать способ выделения адресов KubeAPI / Ingress средствами провайдера или внешней балансировки","Сеть","cluster-deployment/first-cluster"]])}}
  infra("management",manage,p.management);
  if(p.clients.length)add("client","Клиентские кластеры · общие требования","c.common",[["sizing","Согласовать размеры и роли клиентских кластеров и резерв для масштабирования","Инфраструктура"],["network","Согласовать сети, DNS, NTP, CIDR, точки входа, доступ к реестру/зеркалу и связь с КУ","Сеть / Linux"],["version","Сверить поддерживаемые версии Kubernetes, ОС и компонентов","Администратор Штурвала"],["topology","Согласовать количество и роли узлов, сертификаты и состав сервисов клиентского кластера по документации выбранной версии","Архитектор","quick-start/"]],"cluster-deployment/requirements/");
+ if(p.clients.length&&(p.version===C.sourceVersion||!p.version))add("client","Клиентские кластеры · требования 2.15","c.v215",[[ "version","Проверить совместимость версий КУ и клиентского кластера; на КУ 2.15.0 создание клиентского 2.14.0 заблокировано","Администратор Штурвала","quick-start/"],["nodes","Для тестового кластера согласовать 1 CP, для отказоустойчивого — 3 CP; обычно минимум 2 Worker для приложений, infra-группа по потребности (для production 0 или 3)","Архитектор","cluster-deployment/first-cluster"],["traffic","Выбрать Gateway API или NGINX Ingress Controller для клиентского кластера; КУ 2.15 использует Gateway API. Согласовать точки входа, DNS, сертификат и системные сервисы","Сеть / администратор","cluster-deployment/first-cluster"],["os","Сверить ОС и ядро с матрицей 2.15 и ограничения Astra, РОСА и ОСнова; проверить готовность хостов или шаблона","Linux",reqPath(p)]]);
  p.clients.forEach(id=>{infra("client","Клиентский кластер",id);if(p.hybrid.includes(id)){add("client","Гибрид · "+provider(id)[1],"c."+id+".hybrid",[["hosts","Подготовить отдельные физические или виртуальные Worker-хосты Shturval v2, ОС и доступы","Linux / инфраструктура"],["instance","Настроить экземпляр Shturval v2; согласовать добавление Worker-группы после создания основного кластера","Администратор Штурвала"]],"providers/overview/")}});
  p.integrations.forEach(id=>add("integration","Интеграции · "+C.integrations.find(x=>x[0]===id)[1],"i."+id,C.integrationRows[id],"",true));
  return rows}
- function scenarios(p){const r=[];p.clients.forEach(id=>{const name=provider(id)[1],prefix="s."+id;r.push({id:prefix+".create",title:name+": создать тестовый клиентский кластер и проверить состояние узлов",optional:false});if(id==="ssh")r.push({id:prefix+".scale",title:name+": добавить подготовленный узел, затем уменьшить тестовую группу",optional:true});else{r.push({id:prefix+".scale",title:name+": увеличить и уменьшить тестовую группу, сверив создание и удаление ВМ у провайдера",optional:true},{id:prefix+".delete",title:name+": удалить выделенный тестовый кластер и проверить освобождение ресурсов (после согласования)",optional:true});if(p.hybrid.includes(id))r.push({id:prefix+".hybrid",title:name+": подключить дополнительную Worker-группу Shturval v2 и проверить размещение нагрузки",optional:true})}});if(p.clients.length)r.push({id:"s.quickstart.access",title:"Проверить вход тестового пользователя и назначенные права на платформе, кластере и неймспейсе",optional:true},{id:"s.quickstart.health",title:"Проверить состояние кластера, узлов и нагрузок, метрики, события, журналы и оповещения (если сервисы включены)",optional:true});if(p.goal==="production")r.push({id:"s.prod.ha",title:"На изолированном тестовом окружении проверить согласованные сценарии отказа и восстановления",optional:true},{id:"s.prod.upgrade",title:"Проверить обновление в поддерживаемой конфигурации",optional:true});if(p.integrations.includes("csi"))r.push({id:"s.csi",title:"Создать тестовый PVC и проверить динамическое выделение тома",optional:true});if(p.integrations.includes("ldap"))r.push({id:"s.ldap",title:"Войти тестовым пользователем каталога и проверить разграничение доступа",optional:true});if(p.integrations.includes("s3"))r.push({id:"s.s3",title:"Проверить резервное копирование и восстановление тестовой нагрузки",optional:true});if(p.integrations.includes("gitops"))r.push({id:"s.gitops",title:"Развернуть тестовое приложение через GitOps",optional:true});if(p.integrations.includes("gpu"))r.push({id:"s.gpu",title:"Разместить тестовую GPU-нагрузку и проверить доступность ресурсов",optional:true});if(p.integrations.includes("lb"))r.push({id:"s.lb",title:"Проверить доступность тестового API и приложения через выбранный балансировщик",optional:true});return r}
+ function scenarios(p){const r=[];p.clients.forEach(id=>{const name=provider(id)[1],prefix="s."+id;r.push({id:prefix+".create",title:name+": создать тестовый клиентский кластер и проверить состояние узлов",optional:false});if(id==="ssh")r.push({id:prefix+".scale",title:name+": добавить подготовленный узел, затем уменьшить тестовую группу",optional:true});else{r.push({id:prefix+".scale",title:name+": увеличить и уменьшить тестовую группу, сверив создание и удаление ВМ у провайдера",optional:true},{id:prefix+".delete",title:name+": удалить выделенный тестовый кластер и проверить освобождение ресурсов (после согласования)",optional:true});if(p.hybrid.includes(id))r.push({id:prefix+".hybrid",title:name+": подключить дополнительную Worker-группу Shturval v2 и проверить размещение нагрузки",optional:true})}});if(p.clients.length)r.push({id:"s.quickstart.access",title:"Проверить вход тестового пользователя и назначенные права на платформе, кластере и неймспейсе",optional:true},{id:"s.quickstart.health",title:"Проверить состояние кластера, узлов и нагрузок, метрики, события, журналы и оповещения (если сервисы включены)",optional:true});if(p.version===C.sourceVersion&&p.clients.length){r.push({id:"s.v215.gateway",title:"На клиентском кластере с Gateway API проверить публикацию тестового приложения через HTTPRoute",optional:true},{id:"s.v215.taints",title:"Проверить Taints Worker-группы и размещение тестовой нагрузки",optional:true});if(p.goal==="production")r.push({id:"s.v215.upgrade-plan",title:"Согласовать обновление через Cluster Manager: стратегия, шаблоны, FQDN и ограничения RawFile (для 2.15.0 RollingUpdate с локальными PV не поддерживается)",optional:true});}if(p.goal==="production")r.push({id:"s.prod.ha",title:"На изолированном тестовом окружении проверить согласованные сценарии отказа и восстановления",optional:true},{id:"s.prod.upgrade",title:"Проверить обновление в поддерживаемой конфигурации",optional:true});if(p.integrations.includes("csi"))r.push({id:"s.csi",title:"Создать тестовый PVC и проверить динамическое выделение тома",optional:true});if(p.integrations.includes("oidc"))r.push({id:"s.oidc",title:"Проверить вход через внешний OIDC и права тестового пользователя",optional:true});if(p.integrations.includes("ldap"))r.push({id:"s.ldap",title:"Войти тестовым пользователем каталога и проверить разграничение доступа",optional:true});if(p.integrations.includes("s3"))r.push({id:"s.s3",title:"Проверить резервное копирование и восстановление тестовой нагрузки",optional:true});if(p.integrations.includes("gitops"))r.push({id:"s.gitops",title:"Развернуть тестовое приложение через GitOps",optional:true});if(p.integrations.includes("gpu"))r.push({id:"s.gpu",title:"Разместить тестовую GPU-нагрузку и проверить доступность ресурсов",optional:true});if(p.integrations.includes("lb"))r.push({id:"s.lb",title:"Проверить доступность тестового API и приложения через выбранный балансировщик",optional:true});return r}
  function progress(rows,status){const applicable=rows.filter(x=>!(x.optional&&status[x.id]==="na"));return {total:applicable.length,done:applicable.filter(x=>status[x.id]==="done").length,na:rows.length-applicable.length}}
- return {provider,normalize,defaultProfile,requirements,scenarios,warnings,progress}
+ return {provider,managementAllowed,clientAllowed,normalize,defaultProfile,requirements,scenarios,warnings,progress}
 };
 const api={catalog,...makeRules(catalog)}; if(typeof module==='object'&&module.exports)module.exports=api;else root.PilotRules=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

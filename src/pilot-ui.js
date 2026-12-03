@@ -52,14 +52,14 @@ function renderConfig(){
  pick(setup,"p","adaptive-desc","Выберите параметры совместно с инженером на архитектурной сессии. На их основе появятся требования к развёртыванию и дополнительные практические сценарии. Если решение пока не принято, оставьте поле пустым и внесите вопрос в паспорт.");
  const grid=pick(setup,"div","adaptive-fields");
  field(grid,"Как будет устроен контур?",[["open","Открытый — есть доступ к registry"],["closed","Закрытый — используем зеркало"]],profile.circuit,v=>apply({...profile,circuit:v}),"Пока не определились");
- const mgmtOptions=C.providers.filter(x=>profile.circuit?x[3].includes(profile.circuit):x[3].length).map(x=>[x[0],x[1]]);
+ const mgmtOptions=C.providers.filter(x=>profile.circuit?R.managementAllowed(profile,x[0],profile.circuit):["open","closed"].some(c=>R.managementAllowed(profile,x[0],c))).map(x=>[x[0],x[0]==="yc"?x[1]+" — экспериментально":x[1]]);
  if(profile.management&&!mgmtOptions.some(x=>x[0]===profile.management))mgmtOptions.push([profile.management,pname(profile.management)+" — требуется согласование"]);
  field(grid,"Где развернём кластер управления?",mgmtOptions,profile.management,v=>apply({...profile,management:v}),"Пока не определились");
  const clientDetails=pick(setup,"details","pilot-clients adaptive-group");clientDetails.open=clientsOpen;
  const cs=pick(clientDetails,"summary","adaptive-summary");pick(cs,"span","","Где будем создавать клиентские кластеры?");pick(cs,"span","adaptive-count",profile.clients.length?String(profile.clients.length)+" выбрано":"Выбрать");
  const clientBody=pick(clientDetails,"div","adaptive-items");
  if(profile.clients.length)pick(clientBody,"p","adaptive-desc",profile.clients.map(pname).join(", "));
- flags(clientBody,"Можно выбрать несколько вариантов",C.providers.map(x=>[x[0],x[1]]),profile.clients,v=>apply({...profile,clients:v}));
+ flags(clientBody,"Можно выбрать несколько вариантов",C.providers.filter(x=>R.clientAllowed(profile,x[0])||profile.clients.includes(x[0])).map(x=>[x[0],x[1]+(R.clientAllowed(profile,x[0])?"":" — не предусмотрен для закрытого контура")]),profile.clients,v=>apply({...profile,clients:v}));
  const extra=pick(setup,"details","pilot-extra adaptive-group");extra.open=extraOpen;
  const es=pick(extra,"summary","adaptive-summary");pick(es,"span","","Уточнить версию, цели и интеграции");pick(es,"span","adaptive-count",profile.version||"");
  const eb=pick(extra,"div","adaptive-items"),eg=pick(eb,"div","adaptive-fields");
@@ -69,17 +69,17 @@ function renderConfig(){
  const autos=profile.clients.filter(x=>x!=="ssh");if(autos.length)flags(eb,"Хотите добавить готовые Worker-узлы к автоматически созданному кластеру?",autos.map(x=>[x,pname(x)]),profile.hybrid,v=>apply({...profile,hybrid:v}));
  flags(eb,"С какими системами хотите проверить интеграцию?",C.integrations,profile.integrations,v=>apply({...profile,integrations:v}));
  warningsMount=pick(setup,"div","adaptive-warnings");warningsMount.setAttribute("aria-live","polite");renderWarnings();
- const links=pick(setup,"div","adaptive-links");if(profile.version===C.targetVersion)link(links,"Документация 2.15: быстрый старт ↗",C.targetQuickStart);link(links,"Установка (базовый чек-лист 2.14.1) ↗",C.docs+"platform-admin/installation/");link(links,"Провайдеры и гибридные кластеры (2.14.1) ↗",C.docs+"platform-admin/providers/overview/");
- pick(setup,"p","adaptive-desc","Базовые требования сверены с 2.14.1. Для выбранной версии, включая 2.15, подтвердите отличия с инженером. Не указывайте пароли, ключи и адреса закрытых систем.");
+ const links=pick(setup,"div","adaptive-links");link(links,"Быстрый старт 2.15 ↗",C.targetQuickStart);link(links,"Требования к "+(profile.circuit==="closed"?"закрытому":"открытому")+" контуру ↗",C.docs+"platform-admin/installation/"+(profile.circuit==="closed"?"closed":"open")+"-circuit/requirements");link(links,"Провайдеры и гибридные кластеры ↗",C.docs+"platform-admin/providers/overview/");link(links,"Известные ограничения 2.15.0 ↗",C.docs+"about/release-notes/release2_15_0/");
+ pick(setup,"p","adaptive-desc","Требования актуализированы по документации 2.15.0. Для других версий подтвердите отличия с инженером. Не указывайте пароли, ключи и адреса закрытых систем.");
  setup.append(notice);persist();
 }
 function renderWarnings(){if(!warningsMount)return;warningsMount.replaceChildren();const a=R.warnings(profile);warningsMount.hidden=!selected();if(a.length){pick(warningsMount,"strong","","Что ещё стоит обсудить с инженером");const ul=pick(warningsMount,"ul","");a.forEach(w=>pick(ul,"li","",w))}else pick(warningsMount,"p","adaptive-ok","Всё выбрано. Теперь можно перейти к подготовке инфраструктуры.");refreshFoldCounts()}
-function rows(){let out=R.requirements(profile);if(profile.version&&profile.version!==C.sourceVersion)out=[...out,{id:"m.approve.version."+encodeVersion(profile.version),gate:"management",group:"Кластер управления · согласования",title:"Подтвердить требования и допустимость выбранной конфигурации для версии "+profile.version,owner:"Инженер Штурвала",doc:profile.version===C.targetVersion?C.targetQuickStart:C.docs+"platform-admin/installation/",optional:false}];if(profile.circuit==="closed")for(const id of profile.clients.filter(x=>["vk","selectel","yc","openstack","vcd"].includes(x)))out.push({id:"c."+id+".approve.closed",gate:"client",group:"Клиентский кластер · "+pname(id),title:"Отдельно согласовать допустимость облачной инфраструктуры при закрытом КУ, сетевую связность и доступ к зеркалу",owner:"Архитектор / ИБ",doc:C.docs+"platform-admin/installation/closed-circuit/requirements/",optional:false});return out}
+function rows(){let out=R.requirements(profile);if(profile.version&&profile.version!==C.sourceVersion)out=[...out,{id:"m.approve.version."+encodeVersion(profile.version),gate:"management",group:"Кластер управления · согласования",title:"Подтвердить требования и допустимость выбранной конфигурации для версии "+profile.version,owner:"Инженер Штурвала",doc:C.targetQuickStart,optional:false}];if(profile.circuit==="closed")for(const id of profile.clients.filter(x=>["vk","selectel","yc","openstack","vcd"].includes(x)))out.push({id:"c."+id+".approve.closed",gate:"client",group:"Клиентский кластер · "+pname(id),title:"Отдельно согласовать допустимость облачной инфраструктуры при закрытом КУ, сетевую связность и доступ к зеркалу",owner:"Архитектор / ИБ",doc:C.docs+"platform-admin/installation/closed-circuit/requirements/",optional:false});return out}
 function encodeVersion(v){return Array.from(v).map(c=>c.codePointAt(0).toString(16)).join(".").slice(0,65)}
-function validManagement(){return !!(profile.version&&profile.edition!=="unknown"&&profile.circuit&&profile.management&&R.provider(profile.management)[3].includes(profile.circuit)&&!(profile.edition==="ce"&&profile.circuit==="closed"))}
+function validManagement(){return !!(profile.version&&profile.edition!=="unknown"&&profile.circuit&&profile.management&&R.managementAllowed(profile,profile.management,profile.circuit)&&!(profile.edition==="ce"&&profile.circuit==="closed"))}
 function statusFor(r){return marks[r.id]==="done"?"done":r.optional&&marks[r.id]==="na"?"na":"todo"}
 function progressText(items){const p=R.progress(items,marks);return p.done+" / "+p.total+" готово"+(p.na?" · "+p.na+" неприменимо":"")}
-function gateState(gate,items){const p=R.progress(items,marks);return (gate==="management"?validManagement():gate==="client"?!!profile.clients.length&&validManagement():true)&&p.total>0&&p.done===p.total}
+function gateState(gate,items){const p=R.progress(items,marks);return (gate==="management"?validManagement():gate==="client"?!!profile.clients.length&&profile.clients.every(id=>R.clientAllowed(profile,id))&&validManagement():true)&&p.total>0&&p.done===p.total}
 function markRow(parent,r,change){
  const row=pick(parent,"div","adaptive-check");
  const label=pick(row,"label","check adaptive-check-label");
@@ -87,7 +87,7 @@ function markRow(parent,r,change){
  const copy=pick(label,"span","adaptive-check-title",r.title);
  let skip=null;
  if(r.optional){skip=button(row,"Не нужно",()=>set(statusFor(r)==="na"?"todo":"na"));skip.classList.add("adaptive-skip")}
- if(r.owner||r.doc){const meta=pick(row,"small","adaptive-check-meta",r.owner||"");if(r.doc){if(r.owner)meta.append(document.createTextNode(" · "));link(meta,r.doc===C.targetQuickStart?"Документация 2.15":"Базовая документация 2.14.1",r.doc)}}
+ if(r.owner||r.doc){const meta=pick(row,"small","adaptive-check-meta",r.owner||"");if(r.doc){if(r.owner)meta.append(document.createTextNode(" · "));link(meta,"Документация 2.15",r.doc)}}
  function sync(){const current=statusFor(r);row.dataset.status=current;input.checked=current==="done";input.disabled=current==="na";if(skip){skip.textContent=current==="na"?"Вернуть":"Не нужно";skip.setAttribute("aria-pressed",String(current==="na"));skip.setAttribute("aria-label",(current==="na"?"Вернуть: ":"Не нужно: ")+r.title)}}
  function set(v){marks[r.id]=v;sync();persist();change();refreshFoldCounts()}
  input.addEventListener("change",()=>set(input.checked?"done":"todo"));sync();
@@ -112,7 +112,7 @@ function renderRoute(){route.replaceChildren();pick(route,"p","adaptive-desc","�
  const steps=[["Подготовка КУ",profile.circuit==="closed"?"Машина shtil и зеркало":profile.circuit==="open"?"Машина shtil и доступ к registry":"Выберите контур"],["Установка КУ",pname(profile.management)+(profile.management&&profile.management!=="ssh"?" · автоматическое создание ВМ":profile.management==="ssh"?" · готовые узлы":"")],["Первый вход и проверка","Проверить готовность КУ, сохранить kubeconfig и учётные данные безопасным способом; удалить bootstrap-кластер, если он больше не нужен"],["Провайдеры и пул IP",(profile.clients.length?profile.clients.map(pname).join(", ")+". ":"")+"Настроить экземпляры, образы или готовые хосты; пул VIP там, где он нужен"],["Доступ пользователей","Выбрать способ аутентификации, при необходимости LDAP или OIDC, назначить права"],["Первый клиентский кластер","Проверить требования, параметры сети, узлы, сертификаты и сервисы; дождаться готовности"],["Контроль состояния и первое приложение","Проверить узлы, нагрузки, метрики, события и оповещения; развернуть тестовое приложение"]];
  const ol=pick(route,"ol","adaptive-route");steps.forEach(([h,t])=>{const li=pick(ol,"li","");pick(li,"strong","",h);pick(li,"span","",t)});
  const rr=rows();const a=pick(route,"div","adaptive-route-flags");for(const [g,t] of [["management","КУ"],["client","Клиентская инфраструктура"]]){const items=rr.filter(x=>x.gate===g);const p=pick(a,"p","",t+": "+(gateState(g,items)?"готово":progressText(items)));p.dataset.ready=String(gateState(g,items))}
- link(route,profile.version===C.targetVersion?"Быстрый старт 2.15 ↗":"Быстрый старт (2.14.1) ↗",profile.version===C.targetVersion?C.targetQuickStart:C.docs+"platform-admin/quick-start/");
+ link(route,"Быстрый старт 2.15 ↗",C.targetQuickStart);
 }
 function renderPractice(){practice.replaceChildren();pick(practice,"p","adaptive-desc","Когда первый кластер заработает, попробуйте выполнить несколько привычных операций самостоятельно. Выберите те, которые пригодятся в вашей работе. Используйте отдельное тестовое окружение.");
  const ss=R.scenarios(profile);const counter=pick(practice,"p","adaptive-count",progressText(ss));if(!ss.length){pick(practice,"p","adaptive-desc","Мы подберём примеры после того, как вы укажете инфраструктуру.");configButton(practice);return}ss.forEach(r=>markRow(practice,r,()=>counter.textContent=progressText(ss)))}
