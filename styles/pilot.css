@@ -62,3 +62,6 @@ details.pilot-fold{margin:14px 0 0;padding:0;border:1px solid var(--line);border
 .wizard-print{display:none}
 @media(max-width:720px){.wizard-review-row{grid-template-columns:1fr;gap:4px}.wizard-actions .primary{max-width:100%;margin-left:auto}.wizard-actions .btn{padding:9px 10px}.wizard-actions .wizard-back{padding:6px 0}}
 @media print{.wizard-screen,.config>.adaptive-status{display:none!important}.wizard-print{display:block;color:#222}.wizard-print .wizard-review dt{color:#444}.wizard-print .wizard-review-row{border-color:#ccc;break-inside:avoid}}
+
+.task-page{min-width:0}.task-page .wizard-heading{margin-bottom:12px}.task-jump{display:block}.passport-page{min-width:0}.passport-page .wizard-heading{margin:0 0 14px}.passport-page .passport-grid{margin:12px 0}
+@media print{.task-page,.passport-page{margin:14px 0}.task-jump{display:none!important}}

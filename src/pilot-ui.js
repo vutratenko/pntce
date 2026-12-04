@@ -8,9 +8,10 @@ const pick=(parent,tag,cls,txt)=>{const x=create(tag,cls,txt);parent.append(x);r
 const labels=(arr,id)=>arr.find(x=>x[0]===id)?.[1]||"Не выбрано";
 const pname=id=>R.provider(id)?.[1]||"Не выбран";
 const statusMap=raw=>{const out=Object.create(null);if(raw&&typeof raw==="object"&&!Array.isArray(raw))for(const [k,v] of Object.entries(raw)){if(/^[a-z0-9][a-z0-9.-]{0,100}$/.test(k)&&["done","todo","na"].includes(v))out[k]=v}return out};
-const wizardPages=["needs","management","clients","program","review"];
+const wizardPages=["needs","management","clients","program","integrations","review"];
+let toolPositions=Object.create(null);
 let wizardPage="needs",profile=R.defaultProfile(),marks=Object.create(null),storage=true;
-try{const saved=JSON.parse(localStorage.getItem(KEY2)||"null");if(saved){profile=R.normalize(saved.profile);marks=statusMap(saved.marks);if(wizardPages.includes(saved.wizardPage))wizardPage=saved.wizardPage}}catch(e){storage=false}
+try{const saved=JSON.parse(localStorage.getItem(KEY2)||"null");if(saved){profile=R.normalize(saved.profile);marks=statusMap(saved.marks);if(wizardPages.includes(saved.wizardPage))wizardPage=saved.wizardPage;toolPositions=readPositions(saved.toolPositions)}}catch(e){storage=false}
 const stage1=document.querySelector("#stage-2"),stage2=document.querySelector("#stage-3"),stage3=document.querySelector("#stage-4");
 if(!stage1||!stage2||!stage3)return;
 // Technical content is a second layer of the original 13 steps.
@@ -38,19 +39,41 @@ function refreshFoldCounts(){
 const notice=create("p","adaptive-status");notice.setAttribute("role","status");
 const gateNodes=new Map();
 const keyFor=row=>row.id;
-const persist=()=>{try{localStorage.setItem(KEY2,JSON.stringify({profile,marks,wizardPage}));storage=true}catch(e){storage=false}notice.textContent=storage?"Конфигурация и технические отметки сохраняются в этом браузере.":"Хранилище недоступно. Экспортируйте профиль перед закрытием страницы."};
+const persist=()=>{try{localStorage.setItem(KEY2,JSON.stringify({profile,marks,wizardPage,toolPositions}));storage=true}catch(e){storage=false}notice.textContent=storage?"Конфигурация и технические отметки сохраняются в этом браузере.":"Хранилище недоступно. Экспортируйте профиль перед закрытием страницы."};
 function button(parent,label,fn,primary=false){const b=pick(parent,"button","btn"+(primary?" primary":""),label);b.type="button";b.addEventListener("click",fn);return b}
 function link(parent,title,url){const a=pick(parent,"a","adaptive-link",title);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a}
 function title(parent,label,description){pick(parent,"h3","adaptive-title",label);if(description)pick(parent,"p","adaptive-desc",description)}
 function field(parent,label,choices,value,fn,placeholder){const wrap=pick(parent,"label","adaptive-field");pick(wrap,"span","",label);const sel=pick(wrap,"select","");sel.dataset.pilotControl=label;if(placeholder){const o=pick(sel,"option","",placeholder);o.value=""}for(const [id,name,disabled] of choices){const o=pick(sel,"option","",name);o.value=id;o.disabled=!!disabled}sel.value=value;sel.addEventListener("change",()=>fn(sel.value));return sel}
 function apply(p,{rebuild=true}={}){const focusKey=document.activeElement?.dataset?.pilotControl;profile=R.normalize(p);persist();if(rebuild){render();if(focusKey){const control=[...setup.querySelectorAll("[data-pilot-control]")].find(x=>x.dataset.pilotControl===focusKey);control?.focus({preventScroll:true})}}else{renderWarnings();renderReadiness();renderRoute();renderPractice();refreshFoldCounts()} }
 function flags(parent,label,choices,current,onChange){const fs=pick(parent,"fieldset","adaptive-flags");pick(fs,"legend","",label);const grid=pick(fs,"div","adaptive-options");for(const [id,name] of choices){const l=pick(grid,"label","adaptive-choice"),c=pick(l,"input","");c.type="checkbox";c.dataset.pilotControl=label+":"+id;c.checked=current.includes(id);pick(l,"span","",name);c.addEventListener("change",()=>onChange(c.checked?[...current,id]:current.filter(x=>x!==id)))}return fs}
+function readPositions(raw){const result=Object.create(null);for(const key of ["pilot-readiness","pilot-install-route","pilot-practice"]){if(typeof raw?.[key]==="string"&&raw[key].length<=200)result[key]=raw[key]}return result}
+const pagers=new Map();
+function makePager(root,key,pages){
+ if(!pages.length){pagers.delete(key);return}
+ let i=Math.max(0,pages.findIndex(x=>x.id===toolPositions[key]));
+ const mount=pick(root,"div","task-pages");
+ for(const page of pages){page.node.classList.add("task-page");mount.append(page.node)}
+ const actions=pick(root,"div","wizard-actions task-local-actions");
+ const back=button(actions,"← Назад",()=>go(i-1)),forward=button(actions,"Далее →",()=>go(i+1),true);
+ function go(n,notify=true){
+ i=Math.min(Math.max(0,n),pages.length-1);
+ pages.forEach((page,j)=>page.node.hidden=j!==i);
+ back.hidden=i===0;forward.hidden=i===pages.length-1;toolPositions[key]=pages[i].id;
+ if(notify){persist();window.PilotDeck?.refresh();const title=pages[i].node.querySelector("h4");if(title){title.tabIndex=-1;title.focus({preventScroll:true});title.scrollIntoView({block:"nearest",behavior:"auto"})}}
+ }
+ pagers.set(key,{get index(){return i},get length(){return pages.length},move(delta){if(i+delta<0||i+delta>=pages.length)return false;go(i+delta);return true},edge(which){go(which==="last"?pages.length-1:0,false)},jump(id){const n=pages.findIndex(x=>x.id===id);if(n>=0)go(n)},get nextLabel(){return pages[i+1]?.nextLabel||"Далее →"}});
+ go(i,false);return pagers.get(key);
+}
+function getToolNav(id){
+ if(id==="pilot-config")return {index:wizardPages.indexOf(wizardPage),length:wizardPages.length,move(delta){const n=wizardPages.indexOf(wizardPage)+delta;if(!wizardPages[n])return false;wizardGo(wizardPages[n]);return true},edge(which){wizardPage=wizardPages[which==="last"?wizardPages.length-1:0];renderConfig()},nextLabel:({needs:"Подберём окружение →",management:"Выберем клиентские кластеры →",clients:"Определим программу →",program:"Подберём интеграции →",integrations:"Посмотрим результат →"})[wizardPage]};
+ return pagers.get(id);
+}
 let warningsMount,mgmtMount,hybridMount;
 let adjustment="";
 function applySelection(next){const changed=[];if(profile.management&&!next.management)changed.push("провайдер КУ");if(profile.clients.some(id=>!next.clients.includes(id)))changed.push("провайдеры КК");if(profile.integrations.some(id=>!next.integrations.includes(id)))changed.push("интеграции");if(profile.circuit&&!next.circuit)changed.push("контур");if(profile.version&&!next.version)changed.push("версия");adjustment=changed.length?"С учётом редакции нужно уточнить: "+changed.join(", ")+".":"";apply(next)}
 function wizardGo(id){
  if(!wizardPages.includes(id))return;
- wizardPage=id;adjustment="";persist();renderConfig();refreshFoldCounts();
+ wizardPage=id;adjustment="";persist();renderConfig();refreshFoldCounts();window.PilotDeck?.refresh();
  const heading=setup.querySelector(".wizard-heading");if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:"nearest",behavior:"auto"})}
 }
 function editionText(){return labels(C.editions,profile.edition)+(profile.version?" · "+profile.version:"")+(R.certifiedML(profile)?" + ML (по согласованию)":"")}
@@ -66,7 +89,7 @@ function reviewRows(){
  ["Клиентские кластеры",actual.clients.map(pname).join(", ")||"Уточним с инженером","clients"],
  ["Гибридные Worker-группы",actual.hybrid.map(pname).join(", ")||"Не выбраны","clients"],
  ["Цель пилота",labels(C.goals,profile.goal),"program"],
- ["Интеграции",actual.integrations.map(id=>labels(C.integrations,id)).join(", ")||"Не выбраны","program"]
+ ["Интеграции",actual.integrations.map(id=>labels(C.integrations,id)).join(", ")||"Не выбраны","integrations"]
  ];
 }
 function renderReview(parent,editable){
@@ -85,8 +108,9 @@ function renderConfig(){
  needs:["Подберём подходящую редакцию","Уточним два требования, от которых зависит конфигурация платформы."],
  management:["Где будет работать Штурвал?","Определим контур установки и окружение кластера управления."],
  clients:["Где будем создавать клиентские кластеры?","Можно выбрать несколько инфраструктурных площадок."],
- program:["Что будем проверять?","Выберем задачи и интеграции, которые пригодятся вашей команде."],
- review:[validManagement()&&profile.clients.length?"Собрали конфигурацию вашего пилота":"Сверим конфигурацию пилота",validManagement()&&profile.clients.length?"Основные решения приняты. Теперь можно перейти к подготовке инфраструктуры.":"Уточните открытые вопросы с инженером. Вы можете вернуться к любому решению."]
+ program:["Что будем проверять?","Выберем цель пилота и уточним версию платформы."],
+ integrations:["С чем предстоит интеграция?","Выберите системы, с которыми хотите проверить работу Штурвала."],
+ review:[validManagement()&&profile.clients.length?"Собрали конфигурацию вашего пилота":"Сверим конфигурацию пилота",validManagement()&&profile.clients.length?"Основные технические решения приняты. Осталось зафиксировать договорённости.":"Уточните открытые вопросы с инженером. Вы можете вернуться к любому решению."]
  };
  const [heading,description]=headings[wizardPage];pick(screen,"h4","wizard-heading",heading);pick(screen,"p","adaptive-desc",description);
  if(wizardPage==="needs"){
@@ -118,7 +142,7 @@ function renderConfig(){
  field(grid,"Что хотите проверить?",C.goals,profile.goal,v=>apply({...profile,goal:v}));
  const eb=screen;
 
- const extra=pick(screen,"details","pilot-extra adaptive-group");extra.open=extraOpen;
+ const extra=pick(screen,"details","pilot-extra adaptive-group");extra.open=extraOpen||!profile.version||profile.edition==="unknown";
  const es=pick(extra,"summary","adaptive-summary");pick(es,"span","","Уточнить редакцию и версию");pick(es,"span","adaptive-count",profile.version||"");
  const eg=pick(pick(extra,"div","adaptive-items"),"div","adaptive-fields wizard-fields");
  const editions=C.editions.filter(x=>R.editionsForNeeds(profile).includes(x[0])||x[0]===profile.edition).map(x=>[x[0],x[1]+(R.editionsForNeeds(profile).includes(x[0])?"":" — не соответствует требованиям"),!R.editionsForNeeds(profile).includes(x[0])]);
@@ -127,6 +151,8 @@ function renderConfig(){
  if(profile.version&&!versions.some(x=>x[0]===profile.version))versions.push([profile.version,profile.version+(R.editionVersionAllowed(profile.edition,profile.version)?" — ранее сохранённая версия":" — несовместима с редакцией"),!R.editionVersionAllowed(profile.edition,profile.version)]);
  field(eg,"Версия Штурвала",versions,profile.version,v=>apply({...profile,version:v}),"Пока не определились");
 
+ }else if(wizardPage==="integrations"){
+ flags(screen,"Выберите нужные интеграции",C.integrations.filter(x=>R.integrationAllowed(profile,x[0])||profile.integrations.includes(x[0])).map(x=>[x[0],x[1]+(R.integrationAllowed(profile,x[0])?"":" — недоступно в этой редакции")]),profile.integrations,v=>apply({...profile,integrations:v}));
  }else{
  renderReview(screen,true);
  warningsMount=pick(screen,"div","adaptive-warnings");warningsMount.setAttribute("aria-live","polite");renderWarnings();
@@ -138,7 +164,7 @@ function renderConfig(){
  const actions=pick(screen,"div","wizard-actions");
  const i=wizardPages.indexOf(wizardPage);
  if(i>0){const prev=button(actions,"← Назад",()=>wizardGo(wizardPages[i-1]));prev.classList.add("wizard-back")}
- if(i<wizardPages.length-1)button(actions,["Подберём окружение →","Выберем клиентские кластеры →","Определим программу →","Посмотрим результат →"][i],()=>wizardGo(wizardPages[i+1]),true);
+ if(i<wizardPages.length-1)button(actions,["Подберём окружение →","Выберем клиентские кластеры →","Определим программу →","Подберём интеграции →","Посмотрим результат →"][i],()=>wizardGo(wizardPages[i+1]),true);
  else {const edit=button(actions,"Начать с требований",()=>wizardGo("needs"));edit.classList.add("wizard-back");button(actions,"К подготовке инфраструктуры →",()=>{readyFold.d.open=true;if(window.PilotDeck)window.PilotDeck.navigate("pilot-readiness");else readyFold.d.scrollIntoView({block:"start"});},true)}
  const printReview=pick(setup,"div","wizard-print");pick(printReview,"h4","","Конфигурация пилота");renderReview(printReview,false);
  const warn=R.warnings(profile);if(warn.length){const ul=pick(printReview,"ul","");warn.forEach(x=>pick(ul,"li","",x))}
@@ -165,29 +191,60 @@ function markRow(parent,r,change){
 }
 function refreshGates(){const rr=rows();for(const [gate,node] of gateNodes){const items=rr.filter(x=>x.gate===gate);node.count.textContent=progressText(items);node.flag.textContent=gate==="integration"?"Готовьте по мере необходимости":gateState(gate,items)?"Всё готово":"Ещё есть что подготовить";node.flag.dataset.ready=String(gateState(gate,items));for(const g of node.groups)g.count.textContent=progressText(g.items)}renderRoute();refreshFoldCounts()}
 function renderReadiness(){
- readiness.replaceChildren();gateNodes.clear();
- pick(readiness,"p","adaptive-desc","Не обязательно готовить всё сразу. Сначала подготовьте окружение для кластера управления. Клиентские кластеры и интеграции можно готовить параллельно.");
- if(!(profile.management&&profile.circuit)&&!profile.clients.length){pick(readiness,"p","adaptive-desc","Чтобы увидеть подходящие требования, выберите инфраструктуру кластера управления или клиентских кластеров на предыдущем шаге.");configButton(readiness);refreshGates();return}
-
- const rr=rows();if(!R.editionMatchesNeeds(profile)){pick(readiness,"p","adaptive-desc","Сначала согласуйте редакцию с инженером в технической конфигурации.");configButton(readiness);refreshGates();return}const gates=[["management","Перед установкой кластера управления"],["client","Перед созданием клиентских кластеров"],["integration","Подготовьте нужные интеграции"]];
- for(const [gate,label] of gates){const items=rr.filter(x=>x.gate===gate);if(!items.length&&gate!=="client")continue;const panel=pick(readiness,"div","adaptive-gate");const head=pick(panel,"div","adaptive-gate-head");pick(head,"h4","",label);const count=pick(head,"span","adaptive-count",progressText(items));const flag=pick(panel,"p","adaptive-flag","");const node={count,flag,groups:[]};gateNodes.set(gate,node);if(!items.length){pick(panel,"p","adaptive-desc","Выберите провайдер клиентского кластера в конфигураторе.");continue}
- const groupNames=[...new Set(items.map(x=>x.group))];groupNames.forEach((g,i)=>{const sub=items.filter(x=>x.group===g);const d=pick(panel,"details","adaptive-group");const sum=pick(d,"summary","adaptive-summary");pick(sum,"span","",g);const c=pick(sum,"span","adaptive-count",progressText(sub));node.groups.push({items:sub,count:c});const inner=pick(d,"div","adaptive-items");sub.forEach(r=>markRow(inner,r,refreshGates))})
+ readiness.replaceChildren();gateNodes.clear();pagers.delete("pilot-readiness");
+ if(!R.editionMatchesNeeds(profile)||(!(profile.management&&profile.circuit)&&!profile.clients.length)){
+ pick(readiness,"p","adaptive-desc","Уточните техническую конфигурацию, чтобы увидеть подходящие требования.");configButton(readiness);refreshGates();return;
  }
- pick(readiness,"p","adaptive-desc","Отмечайте готовые пункты. Если дополнительная проверка не нужна для вашего пилота, нажмите «Не нужно».");
- const tools=pick(readiness,"div","adaptive-actions");button(tools,"Скачать чек-лист (.csv)",()=>csv("pilot-readiness",["Контрольная точка","Раздел","Проверка","Ответственный","Статус","Документация"],rows().map(r=>[r.gate,r.group,r.title,r.owner,statusFor(r)==="done"?"Готово":statusFor(r)==="na"?"Неприменимо":"Не выполнено",r.doc])));
- const d=pick(readiness,"details","adaptive-group");pick(d,"summary","","Скачать шаблоны для коллег");const box=pick(d,"div","adaptive-items");pick(box,"p","adaptive-desc","Передайте эти таблицы коллегам, которые готовят сеть, виртуализацию и другие системы. Заполните их вместе с инженером Штурвала.");
+ const rr=rows(),pages=[];
+ const gates=[["management","Кластер управления"],["client","Клиентские кластеры"],["integration","Интеграции"]];
+ for(const [gate,label] of gates){
+ const items=rr.filter(x=>x.gate===gate);
+ const groupNames=[...new Set(items.map(x=>x.group))];
+ for(const group of groupNames){
+ const sub=items.filter(x=>x.group===group);
+ for(let offset=0;offset<sub.length;offset+=3){
+ const batch=sub.slice(offset,offset+3),node=create("section","");
+ pick(node,"p","wizard-context",label);
+ pick(node,"h4","wizard-heading",group.replace(/^Кластер управления · |^Клиентские кластеры · |^Клиентский кластер · |^Интеграции · /,""));
+ pick(node,"p","adaptive-desc","Отметьте готовые пункты. Незавершённые задачи можно подготовить позже.");
+ batch.forEach(row=>markRow(node,row,refreshGates));
+ const jump=button(node,"Все задачи и выгрузка",()=>pagers.get("pilot-readiness")?.jump("summary"));jump.classList.add("wizard-edit","task-jump");
+ pages.push({id:batch[0].id,node,nextLabel:"Следующая задача →",group:group+(offset?" · продолжение":"")});
+ }
+ }
+ }
+ const summaryPage=create("section","");
+ pick(summaryPage,"h4","wizard-heading","Сверим готовность инфраструктуры");
+ pick(summaryPage,"p","adaptive-desc","Клиентские кластеры и интеграции можно готовить параллельно. Полный список можно передать коллегам.");
+ for(const [gate,label] of gates){
+ const items=rr.filter(x=>x.gate===gate);if(!items.length&&gate!=="client")continue;
+ const panel=pick(summaryPage,"div","adaptive-gate");const head=pick(panel,"div","adaptive-gate-head");pick(head,"h4","",label);const count=pick(head,"span","adaptive-count",progressText(items));const flag=pick(panel,"p","adaptive-flag","");gateNodes.set(gate,{count,flag,groups:[]});
+ if(!items.length)pick(panel,"p","adaptive-desc","Выберите провайдер клиентского кластера в конфигураторе.");
+ }
+ if(pages.length)field(summaryPage,"Перейти к задаче",pages.map(x=>[x.id,x.group]),"",id=>{if(id)pagers.get("pilot-readiness")?.jump(id)},"Выбрать");
+ const tools=pick(summaryPage,"div","adaptive-actions");button(tools,"Скачать чек-лист (.csv)",()=>csv("pilot-readiness",["Контрольная точка","Раздел","Проверка","Ответственный","Статус","Документация"],rows().map(r=>[r.gate,r.group,r.title,r.owner,statusFor(r)==="done"?"Готово":statusFor(r)==="na"?"Неприменимо":"Не выполнено",r.doc])));
+ const d=pick(summaryPage,"details","adaptive-group");pick(d,"summary","","Скачать шаблоны для коллег");const box=pick(d,"div","adaptive-items");pick(box,"p","adaptive-desc","Передайте эти таблицы коллегам, которые готовят сеть, виртуализацию и другие системы. Заполните их вместе с инженером Штурвала.");
  const b=pick(box,"div","adaptive-actions");button(b,"Сайзинг",()=>template("sizing"));button(b,"IP-план и DNS",()=>template("ip"));button(b,"Матрица сети",()=>template("network"));button(b,"Параметры провайдеров",()=>template("provider"));button(b,"Интеграции",()=>template("integration"));
- refreshGates()
+
+ pages.push({id:"summary",node:summaryPage,nextLabel:"Сверим готовность →"});
+ makePager(readiness,"pilot-readiness",pages);refreshGates();
 }
-function renderRoute(){route.replaceChildren();if(!R.editionMatchesNeeds(profile)){pick(route,"p","adaptive-desc","Маршрут установки появится после согласования редакции.");configButton(route);return;}pick(route,"p","adaptive-desc","Сначала установите кластер управления, а затем попробуйте создать клиентский кластер и развернуть приложение. Первую установку лучше пройти вместе с инженером Штурвала.");
+function renderRoute(){route.replaceChildren();pagers.delete("pilot-install-route");if(!R.editionMatchesNeeds(profile)){pick(route,"p","adaptive-desc","Маршрут установки появится после согласования редакции.");configButton(route);return;}pick(route,"p","adaptive-desc","Сначала установите кластер управления, а затем попробуйте создать клиентский кластер и развернуть приложение. Первую установку лучше пройти вместе с инженером Штурвала.");
  const effective=R.effectiveProfile(profile);
  const steps=[["Подготовка КУ",profile.circuit==="closed"?"Машина shtil и зеркало":profile.circuit==="open"?"Машина shtil и доступ к registry":"Выберите контур"],["Установка КУ",pname(effective.management)+(effective.management&&!R.readyNodes(effective.management)?" · автоматическое создание ВМ":R.readyNodes(effective.management)?" · установка на заранее подготовленные узлы":"")],["Первый вход и проверка","Проверить готовность КУ, сохранить kubeconfig и учётные данные безопасным способом; удалить bootstrap-кластер, если он больше не нужен"],["Провайдеры и пул IP",(effective.clients.length?effective.clients.map(pname).join(", ")+". ":"")+(profile.edition==="fstec"?"Настроить экземпляры Shturval v2 и зарегистрировать готовые узлы; пул VIP там, где он нужен":"Настроить экземпляры, образы или готовые хосты; пул VIP там, где он нужен")],["Доступ пользователей","Выбрать способ аутентификации, при необходимости LDAP или OIDC, назначить права"],["Первый клиентский кластер","Проверить требования, параметры сети, узлы, сертификаты и сервисы; дождаться готовности"],["Контроль состояния и первое приложение","Проверить узлы, нагрузки, метрики, события и оповещения; развернуть тестовое приложение"]];
- const ol=pick(route,"ol","adaptive-route");steps.forEach(([h,t])=>{const li=pick(ol,"li","");pick(li,"strong","",h);pick(li,"span","",t)});
- const rr=rows();const a=pick(route,"div","adaptive-route-flags");for(const [g,t] of [["management","КУ"],["client","Клиентская инфраструктура"]]){const items=rr.filter(x=>x.gate===g);const p=pick(a,"p","",t+": "+(gateState(g,items)?"готово":progressText(items)));p.dataset.ready=String(gateState(g,items))}
- link(route,"Быстрый старт 2.15 ↗",C.targetQuickStart);
+ const rr=rows();const pages=steps.map(([heading,copy],i)=>{
+ const node=create("section","");pick(node,"h4","wizard-heading",heading);pick(node,"p","adaptive-desc",copy);
+ if(i===0||i===steps.length-1){const a=pick(node,"div","adaptive-route-flags");for(const [g,t] of [["management","КУ"],["client","Клиентская инфраструктура"]]){const items=rr.filter(x=>x.gate===g);const line=pick(a,"p","",t+": "+(gateState(g,items)?"готово":progressText(items)));line.dataset.ready=String(gateState(g,items))}}
+ link(node,"Быстрый старт 2.15 ↗",C.targetQuickStart);
+ return {id:"install-"+i,node,nextLabel:heading+" →"};
+ });makePager(route,"pilot-install-route",pages);
 }
-function renderPractice(){practice.replaceChildren();pick(practice,"p","adaptive-desc","Когда первый кластер заработает, попробуйте выполнить несколько привычных операций самостоятельно. Выберите те, которые пригодятся в вашей работе. Используйте отдельное тестовое окружение.");
- const ss=R.scenarios(profile);const counter=pick(practice,"p","adaptive-count",progressText(ss));if(!ss.length){pick(practice,"p","adaptive-desc","Мы подберём примеры после того, как вы укажете инфраструктуру.");configButton(practice);return}ss.forEach(r=>markRow(practice,r,()=>counter.textContent=progressText(ss)))}
+function renderPractice(){
+ practice.replaceChildren();pagers.delete("pilot-practice");
+ const ss=R.scenarios(profile);if(!ss.length){pick(practice,"p","adaptive-desc","Мы подберём примеры после того, как вы укажете инфраструктуру.");configButton(practice);return}
+ const pages=[];for(let i=0;i<ss.length;i+=3){const node=create("section","");pick(node,"h4","wizard-heading","Попробуем в деле");pick(node,"p","adaptive-desc","Выберите подходящие сценарии. Используйте отдельное тестовое окружение.");ss.slice(i,i+3).forEach(r=>markRow(node,r,()=>{}));pages.push({id:ss[i].id,node,nextLabel:"Следующие сценарии →"})}
+ makePager(practice,"pilot-practice",pages);
+}
 function syncPracticeCopy(){const item=all.find(a=>a.key==="2-0-2");if(!item)return;const label=profile.edition==="fstec"?"Приложения: развёртывание и управление нагрузками":"Приложения: развёртывание и GitOps";item.label=label;item.input.parentElement.querySelector("span").textContent=label;}
 function render(){syncPracticeCopy();renderConfig();renderReadiness();renderPractice();refreshFoldCounts()}
 function downloadFile(name,type,content){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=create("a","");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -200,9 +257,9 @@ function template(kind){const effective=R.effectiveProfile(profile);const contex
  else csv("pilot-integrations",["Интеграция","Параметр / проверка","Ответственный","Комментарий (без секретов)"],rows().filter(r=>r.gate==="integration").map(r=>[r.group,r.title,r.owner,""]))
 }
 function summary(){const rr=rows(),ss=R.scenarios(profile);const lines=["Конфигурация пилота", "Цель: "+labels(C.goals,profile.goal),"Аттестация ФСТЭК: "+(labels(R.needChoices,profile.needFstec)),"GPU и ML-модели: "+(labels(R.needChoices,profile.needML)),"Редакция: "+labels(C.editions,profile.edition)+(R.certifiedML(profile)?" + ML (по согласованию)":""),"Версия: "+(profile.version||"Не указана"),"Контур: "+(profile.circuit==="open"?"Открытый":profile.circuit==="closed"?"Закрытый":"Не выбран"),"КУ: "+pname(profile.management),"Клиентские: "+profile.clients.map(pname).join(", "),"Гибрид: "+profile.hybrid.map(pname).join(", "),"Интеграции: "+profile.integrations.map(x=>labels(C.integrations,x)).join(", "),...R.warnings(profile).map(x=>"Уточнить: "+x),"","Техническая готовность"];rr.forEach(r=>lines.push("["+statusFor(r)+"] "+r.group+" — "+r.title));lines.push("","Дополнительные практические сценарии");ss.forEach(r=>lines.push("["+statusFor(r)+"] "+r.title));return lines.join("\n")}
-const notesMount=document.querySelector("#notes .notes-actions");if(notesMount){const transfer=pick(notesMount.parentElement||notesMount.parentNode,"details","pilot-transfer");pick(transfer,"summary","","Перенести заметки и прогресс в другой браузер");transfer.id="pilot-transfer";const transferActions=pick(transfer,"div","notes-actions");const pass=document.querySelector("#pilot-passport .notes-actions");if(pass){const jump=pick(pass,"a","btn","Перенос паспорта и прогресса (.json)");jump.href="#pilot-transfer";jump.addEventListener("click",()=>{transfer.open=true})}button(transferActions,"Скачать профиль (.json)",()=>downloadFile("shturval-pilot.json","application/json;charset=utf-8",JSON.stringify({schema:1,profile,marks,wizardPage,journey:{done:state.done,notes:state.notes,passport:state.passport}},null,2)));
- const input=create("input","");input.type="file";input.accept=".json,application/json";input.hidden=true;transferActions.append(input);button(transferActions,"Загрузить профиль",()=>input.click());input.addEventListener("change",async()=>{const file=input.files?.[0];input.value="";if(!file)return;try{if(file.size>2*1024*1024)throw Error("Файл слишком большой");const data=JSON.parse(await file.text());if(!data||data.schema!==1||!data.profile||typeof data.profile!=="object"||Array.isArray(data.profile)||!data.journey||typeof data.journey!=="object"||typeof data.journey.notes!=="string"||!data.journey.done||typeof data.journey.done!=="object")throw Error("Неверный формат профиля");if(!confirm("Заменить текущий профиль, отметки и заметки данными из файла?"))return;profile=R.normalize(data.profile);marks=statusMap(data.marks);wizardPage=wizardPages.includes(data.wizardPage)?data.wizardPage:"needs";adjustment="";const done={};all.forEach(a=>{if(data.journey.done[a.key]===true)done[a.key]=true});state={done,notes:data.journey.notes.slice(0,500000),passport:normalizePassport(data.journey.passport)};refreshPassport();all.forEach(a=>a.input.checked=state.done[a.key]===true);ta.value=state.notes;save();update();persist();render();alert("Профиль импортирован.")}catch(e){alert("Не удалось импортировать профиль: "+e.message)}})}
-window.PilotUI={summary,reset(){profile=R.defaultProfile();marks=Object.create(null);wizardPage="needs";adjustment="";persist();render()}};
+const notesMount=document.querySelector("#notes .notes-actions");if(notesMount){const transfer=pick(notesMount.parentElement||notesMount.parentNode,"details","pilot-transfer");pick(transfer,"summary","","Перенести заметки и прогресс в другой браузер");transfer.id="pilot-transfer";const transferActions=pick(transfer,"div","notes-actions");const pass=document.querySelector("#pilot-passport .notes-actions");if(pass){const jump=pick(pass,"a","btn","Перенос паспорта и прогресса (.json)");jump.href="#pilot-transfer";jump.addEventListener("click",()=>{transfer.open=true})}button(transferActions,"Скачать профиль (.json)",()=>downloadFile("shturval-pilot.json","application/json;charset=utf-8",JSON.stringify({schema:1,profile,marks,wizardPage,toolPositions,journey:{done:state.done,notes:state.notes,passport:state.passport}},null,2)));
+ const input=create("input","");input.type="file";input.accept=".json,application/json";input.hidden=true;transferActions.append(input);button(transferActions,"Загрузить профиль",()=>input.click());input.addEventListener("change",async()=>{const file=input.files?.[0];input.value="";if(!file)return;try{if(file.size>2*1024*1024)throw Error("Файл слишком большой");const data=JSON.parse(await file.text());if(!data||data.schema!==1||!data.profile||typeof data.profile!=="object"||Array.isArray(data.profile)||!data.journey||typeof data.journey!=="object"||typeof data.journey.notes!=="string"||!data.journey.done||typeof data.journey.done!=="object")throw Error("Неверный формат профиля");if(!confirm("Заменить текущий профиль, отметки и заметки данными из файла?"))return;profile=R.normalize(data.profile);marks=statusMap(data.marks);wizardPage=wizardPages.includes(data.wizardPage)?data.wizardPage:"needs";toolPositions=readPositions(data.toolPositions);adjustment="";const done={};all.forEach(a=>{if(data.journey.done[a.key]===true)done[a.key]=true});state={done,notes:data.journey.notes.slice(0,500000),passport:normalizePassport(data.journey.passport)};refreshPassport();all.forEach(a=>a.input.checked=state.done[a.key]===true);ta.value=state.notes;save();update();persist();render();alert("Профиль импортирован.")}catch(e){alert("Не удалось импортировать профиль: "+e.message)}})}
+window.PilotUI={summary,getToolNav,reset(){profile=R.defaultProfile();marks=Object.create(null);wizardPage="needs";toolPositions=Object.create(null);adjustment="";persist();render();window.PilotDeck?.reset?.()}};
 // Native disclosure state is also respected when printing. Full results remain available in TXT/JSON/CSV.
 render();
 })();

@@ -81,3 +81,27 @@
 @media(max-width:720px){.deck-ready[data-deck-view="welcome"] #main{padding:0 0 18px}.deck-ready[data-deck-view="welcome"] .hero{display:block;min-height:0;padding:0 0 240px}.deck-ready[data-deck-view="welcome"] .hero .intro{padding:36px 0 0}.deck-orientation{display:block;padding:36px 0 28px;min-height:0}.orientation-lead h2{font-size:38px;margin-bottom:14px}.orientation-lead p{font-size:16px}.orientation-principles{margin-top:30px;gap:22px 16px}.orientation-principles h3{font-size:17px}.orientation-principles p{font-size:13px}}
 @media(max-width:350px){.orientation-principles{grid-template-columns:1fr}}
 @media print{.deck-ready #main>.deck-orientation[hidden]{display:block!important}.deck-ready[data-deck-view="welcome"] #main{padding:0}.deck-ready[data-deck-view="welcome"] .hero{display:block;min-height:0;padding:0}.deck-ready[data-deck-view="welcome"] .hero .intro{padding:0}.deck-orientation{display:block;min-height:0;padding:16px 0}.orientation-lead h2{font-size:26px}.orientation-lead p,.orientation-principles p{color:#333!important}.orientation-principles{margin-top:14px;gap:12px}.orientation-principles article{break-inside:avoid}.orientation-principles svg{color:#087d79}}
+
+/* Continuous journey: one working pane per main stage, one navigation bar. */
+.deck-ready .journey-pane{grid-column:2;min-width:0;align-self:start;margin:0;padding:0;border:0}
+.deck-ready .journey-pane[hidden],.deck-ready .task-page[hidden],.deck-ready .passport-page[hidden]{display:none!important}
+.deck-ready .journey-stage .stage-kicker,.deck-ready .deck-position,.deck-ready .overview #count{display:none}
+.deck-ready .journey-stage .stage-head{grid-row:1;align-self:start}
+.deck-ready .journey-check-step .deck-checkbody{padding:10px 0 0;border-top:0}
+.deck-ready .journey-check-step .check{padding:13px 0;border-bottom:1px solid var(--line);line-height:1.55}
+.deck-ready .journey-check-step .check:last-child{border-bottom:0}
+.deck-ready .journey-tool-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.deck-ready .journey-open-tool{margin:0;border:0;background:transparent}
+.deck-ready .journey-open-tool>summary{display:none}
+.deck-ready .journey-open-tool>.adaptive,.deck-ready .journey-open-tool>.passport-body{padding:0;border:0}
+.deck-ready .journey-open-tool .wizard-actions{display:none}
+.deck-ready .journey-open-tool .wizard-heading{font-size:clamp(23px,2.4vw,32px);line-height:1.2;letter-spacing:-.03em}
+.deck-ready .journey-open-tool .adaptive-check{padding:13px 0}
+.deck-ready .journey-open-tool .adaptive-status{margin-top:16px}
+.deck-ready .journey-open-tool .task-jump{margin-top:14px}
+.deck-ready .journey-open-tool .passport-grid{grid-template-columns:1fr}
+.deck-ready .journey-open-tool .passport-wide{grid-column:auto}
+.deck-ready .journey-open-tool .passport-page .notes-actions{margin-top:20px}
+.deck-ready .journey-open-tool .adaptive-gate{margin:14px 0}
+@media(max-width:720px){.deck-ready .journey-pane{grid-column:auto}.deck-ready .journey-stage .stage-head h2{font-size:30px}.deck-ready .journey-stage .stage-head>p{font-size:14px}.deck-ready .journey-stage .deck-outcome{display:none}.deck-ready .journey-open-tool .wizard-heading{font-size:25px}}
+@media print{.deck-ready .journey-pane[hidden],.deck-ready .task-page[hidden],.deck-ready .passport-page[hidden]{display:block!important}.deck-ready .journey-pane{margin:14px 0;break-inside:auto}.deck-ready .journey-tool-title{position:static;width:auto;height:auto;clip-path:none;white-space:normal}.deck-ready .journey-stage .deck-outcome{display:block}.deck-ready .task-jump,.deck-ready .journey-open-tool .wizard-actions{display:none!important}}
