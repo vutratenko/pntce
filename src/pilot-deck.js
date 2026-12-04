@@ -109,13 +109,20 @@ function resolve(id){
 function indexOf(id){return slides.findIndex(p=>p.id===id)}
 function remember(id){if(indexOf(id)>=0){lastStage=id;try{localStorage.setItem(viewKey,id)}catch(e){}}}
 function toolNav(pane){return pane?.dataset.toolId==="pilot-passport"?passportNav:window.PilotUI?.getToolNav?.(pane?.dataset.toolId)}
+function stageProgress(items){
+ const total=items.length,done=items.filter(a=>a.input.checked).length,complete=total>0&&done===total;
+ return {total,done,complete,percent:complete?100:total?done/total*100:0};
+}
 function refresh(){
  slides.forEach((p,i)=>{
- const items=all.filter(a=>a.i===i),n=items.filter(a=>a.input.checked).length,total=items.length;
- const link=links[i],active=p.id===current;link.classList.toggle("active",active);link.dataset.status=n===total?"done":n?"started":"todo";
- link.querySelector(".navnum").textContent=n===total&&!active?"✓":String(i+1).padStart(2,"0");
- link.querySelector(".deck-segment-fill").style.width=(total?n/total*100:0)+"%";
- link.setAttribute("aria-label",names[i]+": "+n+" из "+total+" пунктов"+(active?", текущий этап":""));
+ const items=all.filter(a=>p.contains(a.input)),{total,done,complete,percent}=stageProgress(items);
+ const link=links[i],active=p.id===current;
+ link.classList.toggle("active",active);
+ link.dataset.status=complete?"done":done?"started":"todo";
+ link.querySelector(".navnum").textContent=complete?"✓":String(i+1).padStart(2,"0");
+ link.querySelector(".deck-segment-fill").style.width=percent+"%";
+ link.setAttribute("aria-label",names[i]+": "+done+" из "+total+" пунктов"+(complete?", завершён":"")+(active?", текущий этап":""));
+ link.title=complete?names[i]+": все пункты выполнены":names[i]+": "+done+" из "+total+" пунктов";
  if(active)link.setAttribute("aria-current","step");else link.removeAttribute("aria-current");
  });
  updateControls();

@@ -19,9 +19,11 @@
 .deck-ready .navlink.active .navnum{background:var(--accent);border-color:var(--accent);color:var(--ink)}
 .deck-ready .navlink[data-status=done]:not(.active) .navnum{border-color:var(--accent);color:var(--accent)}
 .deck-ready .navlink[data-status=done]:not(.active){color:var(--accent)}
-.deck-segment{grid-column:1/-1;height:3px;border-radius:2px;background:#263438;overflow:hidden}
-.deck-segment-fill{display:block;height:100%;width:0;background:var(--accent);transition:width .25s ease}
+.deck-segment{position:relative;display:block;grid-column:1/-1;align-self:stretch;width:100%;min-width:0;height:3px;border-radius:2px;background:#263438;overflow:hidden}
+.deck-segment-fill{position:absolute;inset:0 auto 0 0;display:block;height:100%;width:0;background:var(--accent);transition:width .25s ease}
 .deck-ready .navlink.active .deck-segment{background:#1b5856}
+.deck-ready .navlink[data-status=done] .deck-segment{background:var(--accent)}
+.deck-ready .navlink[data-status=done] .deck-segment-fill{width:100%!important}
 .deck-screenlabel{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
 .deck-ready #main>[hidden],.deck-ready .deck-controls[hidden],.deck-ready .deck-controls [hidden]{display:none!important}
 .deck-ready #main{min-height:0}
