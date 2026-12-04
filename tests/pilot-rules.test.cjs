@@ -102,6 +102,13 @@ const run=function testRules(R){
  assert(oldConflict.edition==="fstec"&&oldConflict.version==="2.11.0"&&oldConflict.circuit==="closed"&&!oldConflict.management,"migrate previous conflicting profile");
  const invalid=make({edition:"ee",version:"2.15.0",needFstec:"yes"});
  assert(!R.editionMatchesNeeds(invalid)&&!R.requirements(invalid).length,"invalid imported recommendation");
+ for(const goal of ["intro","functional","production"])for(const circuit of ["open","closed"]){
+ const pilot=make({goal,circuit,edition:"ee",version:"2.15.0",management:"ssh",clients:["ssh"]});
+ const a=R.requirements(pilot),sizing=a.find(x=>x.id==="m.v215.sizing");
+ assert(sizing&&sizing.title.includes("3 Control Plane")&&sizing.title.includes("3 Worker")&&!sizing.title.includes("1 CP"),"pilot management HA sizing");
+ assert(a.find(x=>x.id==="c.v215.nodes").title.includes("1 CP"),"client topology unchanged");
+ cases++;
+ }
  return cases
 };
 test('provider, circuit, hybrid, integration and progress rules',()=>run(R));

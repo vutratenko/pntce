@@ -605,7 +605,7 @@ const makeRules=function makeRules(C){
  if(p.edition==="fstec")add("management",manage+" · сертифицированная редакция","m.fstec",[["os","На всех узлах КУ использовать только "+certifiedOS+". Сверить исполнение и требования сертифицированной поставки 2.11.0 с инженером","Linux / ИБ",req],["provider","Для развёртывания КУ использовать только Shturval v2 на заранее подготовленных узлах","Архитектор",req]]);
  if(p.edition!=="fstec"&&(p.version===C.sourceVersion||!p.version)){
  add("management",manage+" · ресурсы и ОС (2.15)","m.v215",[
- ["sizing",p.goal==="production"?"Подготовить отказоустойчивый КУ: 3 CP (на узел 4 vCPU, 16 GiB RAM, 100 GiB диск) и 3 Worker (8 vCPU, 32 GiB RAM, 300 GiB диск); 600 IOPS на узел; нагрузки планировать отдельно":"Выбрать топологию КУ: тестовая 1 CP (6 vCPU, 8 GiB RAM, 80 GiB диск) или рекомендуемая 1 CP + 3 Worker (CP 4/16/100, Worker 8/32/300: vCPU/GiB/GiB); 600 IOPS на узел. При 1 CP без Worker отсутствуют мониторинг, логирование и бэкапы; до 5 клиентских кластеров","Архитектор / инфраструктура",req],
+ ["sizing","Подготовить отказоустойчивый КУ для пилота: 3 Control Plane (на узел 4 vCPU, 16 GiB RAM, 100 GiB диск) и 3 Worker (на узел 8 vCPU, 32 GiB RAM, 300 GiB диск); 600 IOPS на узел. Ресурсы пользовательских нагрузок планировать отдельно","Архитектор / инфраструктура",req],
  ["worker-min","Для КУ без пользовательских нагрузок допускаются Worker от 16 GiB RAM и 100 GiB диска; 32/300 — запас под эксплуатационные сервисы. Ресурсы приложений учесть отдельно","Инфраструктура",req,"optional"],
  ["shtil","На Linux-машине shtil зарезервировать 2 vCPU, 3 GiB RAM, 3 GiB диска; "+(p.circuit==="closed"?"Docker из бандла":"Docker или Podman для открытого контура"),"Linux",req],
  ["kernel","На узлах использовать одинаковую версию ядра из поддерживаемой матрицы. Для 2.15.0 исключить Astra Linux SE 1.8.1 и РОСА Хром с ядром 6.6; ОСнова Onyx не подходит для КУ (в клиентских кластерах нет PV)","Linux",req],
@@ -623,7 +623,7 @@ const makeRules=function makeRules(C){
  ]);
  if(p.management==="yc")add("management",manage+" · Yandex Cloud","m.v215.yc",[["experimental","Согласовать экспериментальную установку КУ в открытом контуре, подготовить внешние балансировщики для API и HTTP(S)","Архитектор / облако","providers/yandex-cloud/"]]);
  if(p.management&&["openstack","vk","selectel"].includes(p.management))add("management",manage+" · облачная сеть","m.v215.cloud",[["external-lb","Подготовить внешний балансировщик: внутренний VIP у OpenStack не поддерживается","Облако / сеть",req]]);
- if(readyNodes(p.management))add("management",manage+" · балансировка","m.v215.ssh",[["external-lb","При использовании внешнего LB для KubeAPI настроить его до установки (L4 TCP и привязка по IP источника); для 1 CP и внутренних VIP проверить порядок адресов: CP, API VIP, Ingress VIP","Сеть",req]]);
+ if(readyNodes(p.management))add("management",manage+" · балансировка","m.v215.ssh",[["external-lb","При использовании внешнего LB для KubeAPI настроить его до установки (L4 TCP и привязка по IP источника)","Сеть",req]]);
  }
 
  add("management",manage+" · общие требования","m.common",[["license-ready","Подготовить лицензию выбранной редакции для установки, не записывая ключ в памятку","Координатор","quick-start/"],["installer-runtime","Сверить ресурсы отдельной машины shtil, поддерживаемую ОС и наличие Docker или Podman","Linux",p.circuit==="closed"?"installation/closed-circuit/preparation/":"installation/open-circuit/preparation/"]]);
